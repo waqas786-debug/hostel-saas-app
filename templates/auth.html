@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Sign In & Register — Smart Hostel & Flat SaaS{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-200 text-slate-900 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+  <div class="max-w-[1160px] w-full grid lg:grid-cols-12 gap-6 items-stretch">
+
+    <!-- LEFT SPOTLIGHT PANEL (HIGH-CONTRAST HERO + CLICKABLE ROLE & DEMO AUTO-FILL) -->
+    <div class="lg:col-span-5 hero-spotlight text-white rounded-3xl p-6 sm:p-8 shadow-lg border border-indigo-950 flex flex-col justify-between space-y-6">
+      <div class="space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-[11px] font-extrabold tracking-wider uppercase text-indigo-200">
+          <span>ROYAL & FLAT SAAS</span>
+          <span>•</span>
+          <span>3D WORKSPACE</span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
+          Hostel, PG & Residential Flat Management
+        </h1>
+
+        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+          Manage rooms, flats, sub-meters, vouchers, security deposits, mess menus, laundry, complaints, and AI insights in one high-contrast portal.
+        </p>
+
+        <!-- CLICKABLE ROLE CARDS TO AUTO-FILL LOGIN -->
+        <div class="grid grid-cols-3 gap-2.5 pt-1">
+          <button type="button" onclick="fillDemoCredentials('owner@royal.com', 'owner123', 'Owner (Malik)')"
+            class="text-left p-3 rounded-2xl bg-white text-slate-950 shadow-sm hover:-translate-y-0.5 active:scale-95 transition cursor-pointer">
+            <div class="text-[10px] font-black text-brand">ROLE 01</div>
+            <div class="text-xs font-extrabold mt-0.5">Owner (Malik)</div>
+          </button>
+          <button type="button" onclick="fillDemoCredentials('manager@royal.com', 'manager123', 'Warden / Staff')"
+            class="text-left p-3 rounded-2xl bg-emerald-400 text-slate-950 shadow-sm hover:-translate-y-0.5 active:scale-95 transition cursor-pointer">
+            <div class="text-[10px] font-black text-slate-900">ROLE 02</div>
+            <div class="text-xs font-extrabold mt-0.5">Warden / Staff</div>
+          </button>
+          <button type="button" onclick="fillDemoCredentials('ali@royal.com', 'tenant123', 'Student / Flat')"
+            class="text-left p-3 rounded-2xl bg-amber-300 text-slate-950 shadow-sm hover:-translate-y-0.5 active:scale-95 transition cursor-pointer">
+            <div class="text-[10px] font-black text-slate-900">ROLE 03</div>
+            <div class="text-xs font-extrabold mt-0.5">Student / Flat</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- CLICKABLE QUICK TEST CREDENTIALS BOX -->
+      <div class="bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-4 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-extrabold text-amber-300 uppercase tracking-wider text-[10px]">Quick Test Credentials</span>
+          <span class="text-[10px] text-indigo-200 font-semibold">Click any row to fill</span>
+        </div>
+
+        <button type="button" onclick="fillDemoCredentials('owner@royal.com', 'owner123', 'Owner (Malik)')"
+          class="w-full flex justify-between items-center border-b border-white/10 pb-1.5 text-left hover:bg-white/5 rounded px-1 transition cursor-pointer">
+          <span class="text-slate-200">Owner: <strong>owner@royal.com</strong></span>
+          <span class="px-2 py-0.5 rounded bg-white/15 font-bold text-[11px]">owner123</span>
+        </button>
+
+        <button type="button" onclick="fillDemoCredentials('manager@royal.com', 'manager123', 'Warden / Staff')"
+          class="w-full flex justify-between items-center border-b border-white/10 pb-1.5 text-left hover:bg-white/5 rounded px-1 transition cursor-pointer">
+          <span class="text-slate-200">Warden: <strong>manager@royal.com</strong></span>
+          <span class="px-2 py-0.5 rounded bg-white/15 font-bold text-[11px]">manager123</span>
+        </button>
+
+        <button type="button" onclick="fillDemoCredentials('ali@royal.com', 'tenant123', 'Student / Flat')"
+          class="w-full flex justify-between items-center text-left hover:bg-white/5 rounded px-1 transition cursor-pointer">
+          <span class="text-slate-200">Student: <strong>ali@royal.com</strong></span>
+          <span class="px-2 py-0.5 rounded bg-white/15 font-bold text-[11px]">tenant123</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT AUTH CARD WITH 3D FLIP BETWEEN SIGN IN & REGISTER -->
+    <div class="lg:col-span-7 bg-white rounded-3xl border-2 border-slate-300 shadow-lg p-6 sm:p-8 flex flex-col justify-center space-y-6">
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2">
+            {% for category, msg in messages %}
+              <div class="p-3 rounded-xl text-xs font-bold border-2 {% if category == 'error' %}bg-rose-50 text-rose-900 border-rose-300{% else %}bg-emerald-50 text-emerald-900 border-emerald-300{% endif %}">
+                {{ msg }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- TOP MODE SWITCHER -->
+      <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-300">
+        <button id="tab-login" type="button" onclick="switchAuthTab('login')"
+          class="py-2.5 px-4 rounded-xl bg-slate-950 text-white text-xs font-extrabold shadow-sm transition">
+          Sign In
+        </button>
+        <button id="tab-register" type="button" onclick="switchAuthTab('register')"
+          class="py-2.5 px-4 rounded-xl text-slate-800 hover:bg-slate-200 text-xs font-extrabold transition">
+          Create Account
+        </button>
+      </div>
+
+      <div class="flip-stage">
+        <!-- SIGN IN FORM -->
+        <form id="panel-login" method="POST" action="{{ url_for('login') }}" class="auth-panel screen-flip-enter space-y-4 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-black text-slate-950">Welcome Back</h2>
+              <p class="text-slate-600 font-medium mt-0.5">Sign in with your registered email and password.</p>
+            </div>
+            <span id="autofill-badge" class="hidden px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold shrink-0"></span>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block font-bold text-slate-900">Email Address</label>
+            <input id="login-email" name="email" type="email" required placeholder="owner@royal.com"
+              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-100 text-slate-950 font-semibold focus:outline-none focus:border-brand" />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block font-bold text-slate-900">Password</label>
+            <input id="login-password" name="password" type="password" required placeholder="••••••••"
+              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-100 text-slate-950 font-semibold focus:outline-none focus:border-brand" />
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-brand hover:opacity-95 text-white text-sm font-extrabold shadow-sm transition">
+            Sign In to Workspace
+          </button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="panel-register" method="POST" action="{{ url_for('register') }}" class="auth-panel screen-flip-enter hidden space-y-3.5 text-xs">
+          <div>
+            <h2 class="text-xl font-black text-slate-950">Create New Account</h2>
+            <p class="text-slate-600 font-medium mt-0.5">Choose your role to register a new property or join an existing one.</p>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="block font-bold text-slate-900">Account Role</label>
+              <select id="reg-role" name="role" onchange="toggleRoleFields()"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-slate-100 text-slate-950 font-bold focus:outline-none">
+                <option value="tenant" selected>Student / Resident (Tenant)</option>
+                <option value="manager">Warden / Staff (Manager)</option>
+                <option value="malik">Property Owner (Malik)</option>
+              </select>
+            </div>
+
+            <div id="existing-hostel-box" class="space-y-1">
+              <label class="block font-bold text-slate-900">Select Hostel / Property</label>
+              <select name="hostel_id" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-slate-100 text-slate-950 font-bold focus:outline-none">
+                {% for h in hostels %}
+                  <option value="{{ h.id }}">{{ h.name }} ({{ h.address }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <!-- OWNER-ONLY NEW PROPERTY FIELDS -->
+          <div id="owner-property-box" class="hidden space-y-3 p-3.5 rounded-2xl bg-indigo-50 border-2 border-indigo-200">
+            <div class="text-[11px] font-black text-indigo-950 uppercase">New Hostel / Flat Property Details</div>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              <input name="hostel_name" placeholder="Property Name (e.g. City View Hostel)"
+                class="border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-950 font-semibold" />
+              <input name="address" placeholder="Address / Area"
+                class="border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-950 font-semibold" />
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span class="font-bold text-slate-900">Brand Accent Color:</span>
+              <input name="primary_color" type="color" value="#4f46e5" class="w-16 h-9 border border-slate-300 rounded-lg p-1 bg-white" />
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="block font-bold text-slate-900">Full Name</label>
+              <input name="full_name" required placeholder="Full Name"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+            </div>
+            <div class="space-y-1">
+              <label class="block font-bold text-slate-900">Email Address</label>
+              <input name="email" type="email" required placeholder="name@example.com"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div class="space-y-1">
+              <label class="block font-bold text-slate-900">Phone Number</label>
+              <input name="phone" required placeholder="0300-1234567"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+            </div>
+            <div class="space-y-1">
+              <label class="block font-bold text-slate-900">CNIC / ID (Optional)</label>
+              <input name="cnic_number" placeholder="35202-xxxxxxx-x"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+            </div>
+            <div class="space-y-1">
+              <label class="block font-bold text-slate-900">Password (6+ chars)</label>
+              <input name="password" type="password" required minlength="6" placeholder="Min 6 characters"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-sm font-extrabold shadow-sm transition">
+            Create Account & Enter Workspace
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  function switchAuthTab(mode) {
+    const isLogin = mode === "login";
+    const loginPanel = document.getElementById("panel-login");
+    const regPanel = document.getElementById("panel-register");
+    const tabLogin = document.getElementById("tab-login");
+    const tabReg = document.getElementById("tab-register");
+
+    if (isLogin) {
+      regPanel.classList.add("hidden");
+      regPanel.classList.remove("screen-flip-enter");
+      loginPanel.classList.remove("hidden");
+      void loginPanel.offsetWidth;
+      loginPanel.classList.add("screen-flip-enter");
+
+      tabLogin.className = "py-2.5 px-4 rounded-xl bg-slate-950 text-white text-xs font-extrabold shadow-sm transition";
+      tabReg.className = "py-2.5 px-4 rounded-xl text-slate-800 hover:bg-slate-200 text-xs font-extrabold transition";
+    } else {
+      loginPanel.classList.add("hidden");
+      loginPanel.classList.remove("screen-flip-enter");
+      regPanel.classList.remove("hidden");
+      void regPanel.offsetWidth;
+      regPanel.classList.add("screen-flip-enter");
+
+      tabReg.className = "py-2.5 px-4 rounded-xl bg-slate-950 text-white text-xs font-extrabold shadow-sm transition";
+      tabLogin.className = "py-2.5 px-4 rounded-xl text-slate-800 hover:bg-slate-200 text-xs font-extrabold transition";
+    }
+  }
+
+  function fillDemoCredentials(email, password, roleLabel) {
+    switchAuthTab("login");
+    const emailInput = document.getElementById("login-email");
+    const passInput = document.getElementById("login-password");
+    const badge = document.getElementById("autofill-badge");
+
+    if (emailInput) {
+      emailInput.value = email;
+      emailInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    if (passInput) {
+      passInput.value = password;
+      passInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    if (badge) {
+      badge.textContent = `Filled: ${roleLabel}`;
+      badge.classList.remove("hidden");
+    }
+  }
+
+  function toggleRoleFields() {
+    const role = document.getElementById("reg-role").value;
+    const ownerBox = document.getElementById("owner-property-box");
+    const existingBox = document.getElementById("existing-hostel-box");
+    if (role === "malik") {
+      ownerBox.classList.remove("hidden");
+      existingBox.classList.add("hidden");
+    } else {
+      ownerBox.classList.add("hidden");
+      existingBox.classList.remove("hidden");
+    }
+  }
+</script>
+{% endblock %}

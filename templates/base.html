@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Smart Hostel & Flat SaaS{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --brand-primary: {{ hostel.primary_color if hostel else '#4f46e5' }};
+      --brand-secondary: {{ hostel.secondary_color if hostel else '#312e81' }};
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #e2e8f0;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .bg-brand { background-color: var(--brand-primary); }
+    .text-brand { color: var(--brand-primary); }
+    .border-brand { border-color: var(--brand-primary); }
+    .hero-spotlight {
+      background: linear-gradient(125deg, #090d16 0%, #1e1b4b 58%, #0f172a 100%);
+    }
+
+    /* 3D Screen Flip Transition */
+    .flip-stage {
+      perspective: 1400px;
+      transform-style: preserve-3d;
+    }
+    @keyframes screenFlipIn {
+      0% {
+        opacity: 0;
+        transform: rotateY(-18deg) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: rotateY(0deg) scale(1);
+      }
+    }
+    .screen-flip-enter {
+      animation: screenFlipIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      backface-visibility: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  </style>
+</head>
+<body class="antialiased bg-slate-200 text-slate-900 selection:bg-indigo-200 selection:text-indigo-950">
+  {% block content %}{% endblock %}
+</body>
+</html>

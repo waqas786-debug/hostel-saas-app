@@ -1,0 +1,1420 @@
+{% extends "base.html" %}
+{% block title %}{{ hostel.name }} — {{ user.role|capitalize }} Workspace{% endblock %}
+{% block content %}
+<style>
+  @media print {
+    body * { visibility: hidden; }
+    #receipt-modal, #receipt-modal * { visibility: visible; }
+    #receipt-modal { position: fixed; inset: 0; background: #fff; }
+    .no-print { display: none !important; }
+  }
+</style>
+
+<div class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-slate-200 text-slate-900">
+
+  <!-- FIXED LEFT SIDEBAR -->
+  <aside class="w-full lg:w-72 shrink-0 bg-slate-950 text-white border-b-2 lg:border-b-0 lg:border-r-2 border-slate-800 p-5 flex flex-col justify-between lg:h-screen lg:overflow-y-auto no-print">
+    <div class="space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand text-white font-black tracking-wider text-sm flex items-center justify-center shadow-sm shrink-0">
+          {{ hostel.logo_text }}
+        </div>
+        <div class="min-w-0">
+          <div class="font-extrabold text-sm text-white truncate">{{ hostel.name }}</div>
+          <div class="text-[11px] font-semibold text-indigo-200 truncate">
+            {% if user.role == 'malik' %}OWNER • MASTER CONTROL{% elif user.role == 'manager' %}WARDEN • OPERATIONS{% else %}STUDENT • RESIDENT PORTAL{% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if user.role == 'malik' and all_hostels %}
+        <form method="POST" action="{{ url_for('switch_property') }}" class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl space-y-1">
+          <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Active Property</label>
+          <select name="hostel_id" onchange="this.form.submit()" class="w-full bg-slate-800 border border-slate-700 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none">
+            {% for h in all_hostels %}
+              <option value="{{ h.id }}" {% if h.id == hostel.id %}selected{% endif %}>{{ h.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      {% endif %}
+
+      <div class="space-y-1.5">
+        <div class="px-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Workspace Navigation</div>
+        <nav class="space-y-1.5 text-xs font-bold">
+          {% if user.role == 'malik' %}
+            <button type="button" onclick="showSection('sec-overview')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-white text-slate-950 font-extrabold shadow-sm">01. Fees & AI</button>
+            <button type="button" onclick="showSection('sec-rooms')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">02. Rooms & Assets</button>
+            <button type="button" onclick="showSection('sec-tenants')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">03. Students & Deposits</button>
+            <button type="button" onclick="showSection('sec-ops')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">04. Mess, Laundry & Staff</button>
+            <button type="button" onclick="showSection('sec-archive')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">05. Archive Vault</button>
+            <button type="button" onclick="showSection('sec-branding')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">06. White-Label</button>
+          {% elif user.role == 'manager' %}
+            <button type="button" onclick="showSection('sec-mgr-meter')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-white text-slate-950 font-extrabold shadow-sm">01. Rooms & Meters</button>
+            <button type="button" onclick="showSection('sec-mgr-ops')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">02. Complaints & Mess</button>
+            <button type="button" onclick="showSection('sec-mgr-onboard')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">03. Allotment & Notices</button>
+          {% else %}
+            <button type="button" onclick="showSection('sec-ten-billing')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-white text-slate-950 font-extrabold shadow-sm">01. Room & Fees</button>
+            <button type="button" onclick="showSection('sec-ten-support')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">02. Complaints & Pass</button>
+            <button type="button" onclick="showSection('sec-ten-menu')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800">03. Mess, Laundry & Board</button>
+          {% endif %}
+        </nav>
+      </div>
+    </div>
+
+    <div class="mt-8 pt-4 border-t border-slate-800 space-y-3">
+      <div>
+        <div class="text-xs font-extrabold text-white truncate">{{ user.full_name }}</div>
+        <div class="text-[11px] font-medium text-slate-400 truncate">{{ user.email }}</div>
+      </div>
+      <a href="{{ url_for('logout') }}" class="block text-center py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">Sign Out</a>
+    </div>
+  </aside>
+
+  <!-- RIGHT SCROLLABLE WORKSPACE (BALANCED SAAS WIDTH & HEIGHT) -->
+  <main class="flex-1 lg:h-screen lg:overflow-y-auto min-w-0">
+    <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 pb-24">
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2 no-print">
+            {% for category, msg in messages %}
+              <div class="p-3 rounded-xl text-xs font-bold border-2 {% if category == 'error' %}bg-rose-50 text-rose-900 border-rose-300{% else %}bg-emerald-50 text-emerald-900 border-emerald-300{% endif %}">
+                {{ msg }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- HERO SPOTLIGHT BANNER -->
+      <section class="hero-spotlight text-white rounded-3xl p-6 sm:p-8 shadow-lg border border-indigo-950 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div class="space-y-2.5 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-[11px] font-extrabold tracking-wider uppercase text-indigo-200">
+              <span>{{ hostel.logo_text }} EDITION</span>
+              <span>•</span>
+              <span>{{ hostel.address }}</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">{{ hostel.name }}</h1>
+            <p class="text-xs sm:text-sm text-slate-200">
+              Phone: <strong class="text-white">{{ hostel.phone }}</strong> • Tariff: <strong class="text-amber-300">Rs. {{ "{:,.0f}".format(hostel.electricity_rate) }}/unit</strong> • Due: <strong class="text-white">{{ hostel.rent_due_day }}th</strong> • Late Fee: <strong class="text-rose-300">Rs. {{ "{:,.0f}".format(hostel.late_fee_per_day) }}/day</strong>
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
+            {% if user.role == 'malik' %}
+              <button type="button" onclick="showSection('sec-overview')" class="text-left p-3 rounded-2xl bg-white text-slate-900 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-brand">FLIP 01</div>
+                <div class="text-xs font-extrabold mt-0.5">Fees & AI</div>
+              </button>
+              <button type="button" onclick="showSection('sec-rooms')" class="text-left p-3 rounded-2xl bg-emerald-500 text-slate-950 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-slate-900">FLIP 02</div>
+                <div class="text-xs font-extrabold mt-0.5">Rooms & Assets</div>
+              </button>
+              <button type="button" onclick="showSection('sec-tenants')" class="text-left p-3 rounded-2xl bg-amber-400 text-slate-950 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-slate-900">FLIP 03</div>
+                <div class="text-xs font-extrabold mt-0.5">Students</div>
+              </button>
+            {% elif user.role == 'manager' %}
+              <button type="button" onclick="showSection('sec-mgr-meter')" class="text-left p-3 rounded-2xl bg-white text-slate-900 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-brand">FLIP 01</div>
+                <div class="text-xs font-extrabold mt-0.5">Meters & Beds</div>
+              </button>
+              <button type="button" onclick="showSection('sec-mgr-ops')" class="text-left p-3 rounded-2xl bg-emerald-500 text-slate-950 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-slate-900">FLIP 02</div>
+                <div class="text-xs font-extrabold mt-0.5">Tickets & Mess</div>
+              </button>
+              <button type="button" onclick="showSection('sec-mgr-onboard')" class="text-left p-3 rounded-2xl bg-amber-400 text-slate-950 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-slate-900">FLIP 03</div>
+                <div class="text-xs font-extrabold mt-0.5">Allotment</div>
+              </button>
+            {% else %}
+              <button type="button" onclick="showSection('sec-ten-billing')" class="text-left p-3 rounded-2xl bg-white text-slate-900 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-brand">FLIP 01</div>
+                <div class="text-xs font-extrabold mt-0.5">My Fees</div>
+              </button>
+              <button type="button" onclick="showSection('sec-ten-support')" class="text-left p-3 rounded-2xl bg-emerald-500 text-slate-950 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-slate-900">FLIP 02</div>
+                <div class="text-xs font-extrabold mt-0.5">Complaints</div>
+              </button>
+              <button type="button" onclick="showSection('sec-ten-menu')" class="text-left p-3 rounded-2xl bg-amber-400 text-slate-950 shadow-md hover:-translate-y-0.5 transition">
+                <div class="text-[10px] font-black text-slate-900">FLIP 03</div>
+                <div class="text-xs font-extrabold mt-0.5">Mess & Board</div>
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      {% if user.role == 'malik' %}
+        <!-- ADMIN KPI STRIP -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 no-print">
+          <div class="bg-white p-4 rounded-2xl border-2 border-slate-300 shadow-sm flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-slate-600">Occupancy Rate</div>
+              <div class="text-2xl font-black text-slate-950 mt-1">{{ occupancy_pct }}%</div>
+              <div class="text-[11px] font-semibold text-slate-600 mt-1">Vacant: <strong class="text-emerald-700">{{ vacant_beds }}</strong> • Notice: <strong class="text-amber-700">{{ notice_beds }}</strong></div>
+            </div>
+            <div class="w-12 h-12 rounded-full flex items-center justify-center text-[11px] font-black shrink-0" style="background: conic-gradient(var(--brand-primary) {{ occupancy_pct }}%, #cbd5e1 0);">
+              <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center text-slate-950">{{ occupied_beds }}/{{ total_beds }}</div>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border-2 border-emerald-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Collected Fee & Rent</div>
+            <div class="text-xl font-black text-emerald-700 mt-1">Rs. {{ "{:,.0f}".format(collected) }}</div>
+            <div class="text-[11px] font-semibold text-slate-600 mt-1">Pending: <strong class="text-rose-700">Rs. {{ "{:,.0f}".format(pending) }}</strong></div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border-2 border-indigo-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">AI Food Demand</div>
+            <div class="text-xl font-black text-indigo-800 mt-1">{{ predictions.est_meal_demand }} Meals</div>
+            <div class="text-[11px] text-emerald-800 font-semibold mt-1">Saved: ~{{ predictions.saved_portions }} portions</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Rating & Archive</div>
+            <div class="text-xl font-black text-amber-800 mt-1">{{ avg_rating }}/5 ★</div>
+            <div class="text-[11px] font-semibold text-slate-600 mt-1">Archived: <strong>{{ archived_users|length }}</strong> • Dep: Rs. {{ "{:,.0f}".format(deposits) }}</div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border-2 border-slate-300 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Net Profit</div>
+            <div class="text-xl font-black {% if net_profit >= 0 %}text-slate-950{% else %}text-rose-700{% endif %} mt-1">Rs. {{ "{:,.0f}".format(net_profit) }}</div>
+            <div class="text-[11px] font-semibold text-slate-600 mt-1">Expenses: Rs. {{ "{:,.0f}".format(expenses_total) }}</div>
+          </div>
+        </section>
+
+        <div class="flip-stage">
+          <section id="sec-overview" class="role-sec screen-flip-enter grid lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-100 pb-3">
+                <div>
+                  <span class="text-[11px] font-black text-brand uppercase">Screen 01 • Billing & Vouchers</span>
+                  <h2 class="font-extrabold text-base text-slate-950">Fee Management (Generate, Edit, Settle & Reminders)</h2>
+                </div>
+                <form method="POST" action="{{ url_for('send_due_reminders') }}">
+                  <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">Send Due Reminders</button>
+                </form>
+              </div>
+
+              <form method="POST" action="{{ url_for('generate_invoice') }}" class="grid sm:grid-cols-4 gap-2.5 bg-slate-100 p-3.5 rounded-xl border border-slate-300">
+                <select name="tenancy_id" required class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white text-slate-950">
+                  {% for t in tenancies %}
+                    <option value="{{ t.id }}">{{ t.tenant.full_name }} ({{ t.bed.bed_code if t.bed else '-' }})</option>
+                  {% endfor %}
+                </select>
+                <input name="billing_month" value="2026-12" required placeholder="YYYY-MM" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white text-slate-950" />
+                <input name="electricity_amount" type="number" step="0.01" value="0" placeholder="Electricity (Rs.)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white text-slate-950" />
+                <button type="submit" class="py-2 px-3 rounded-xl bg-brand text-white text-xs font-bold">Generate Voucher</button>
+              </form>
+
+              <div class="space-y-3">
+                {% for inv in invoices %}
+                  <div class="p-4 rounded-xl border-2 border-slate-200 bg-white space-y-3 text-xs hover:border-indigo-300 transition">
+                    <div class="flex flex-wrap justify-between items-center gap-3">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <strong class="text-sm font-extrabold text-slate-950">{{ inv.tenancy.tenant.full_name if inv.tenancy and inv.tenancy.tenant else 'Resident' }}</strong>
+                          <span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-900 font-bold">{{ inv.tenancy.bed.bed_code if inv.tenancy and inv.tenancy.bed else '-' }}</span>
+                          <span class="font-semibold text-slate-600">• {{ inv.billing_month }}</span>
+                        </div>
+                        <div class="text-slate-700 font-medium mt-1">
+                          Rent: Rs. {{ "{:,.0f}".format(inv.rent_amount) }} + Meter: Rs. {{ "{:,.0f}".format(inv.electricity_amount) }} = <strong class="text-slate-950 font-extrabold">Rs. {{ "{:,.0f}".format(inv.total_amount) }}</strong>
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-full font-extrabold {% if inv.status == 'paid' %}bg-emerald-100 text-emerald-900 border border-emerald-300{% else %}bg-amber-100 text-amber-900 border border-amber-300{% endif %}">
+                          {{ inv.status|upper }}
+                        </span>
+                        <button type="button" onclick="toggleEdit('edit-inv-{{ inv.id }}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-950 font-bold">Edit</button>
+                        {% if inv.status == 'paid' %}
+                          <button type="button"
+                            onclick="openReceiptModal('{{ inv.receipt_number }}', '{{ inv.tenancy.tenant.full_name if inv.tenancy and inv.tenancy.tenant else 'Resident' }}', '{{ inv.tenancy.bed.bed_code if inv.tenancy and inv.tenancy.bed else '-' }}', '{{ inv.billing_month }}', '{{ '{:,.0f}'.format(inv.rent_amount) }}', '{{ '{:,.0f}'.format(inv.electricity_amount) }}', '{{ '{:,.0f}'.format(inv.total_amount) }}')"
+                            class="px-3 py-1.5 rounded-lg bg-brand text-white font-bold">Print Receipt</button>
+                        {% else %}
+                          <form method="POST" action="{{ url_for('mark_paid', invoice_id=inv.id) }}">
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Mark Paid</button>
+                          </form>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('delete_invoice', invoice_id=inv.id) }}">
+                          <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold">Delete</button>
+                        </form>
+                      </div>
+                    </div>
+
+                    <form id="edit-inv-{{ inv.id }}" method="POST" action="{{ url_for('edit_invoice', invoice_id=inv.id) }}" class="hidden grid sm:grid-cols-5 gap-2 pt-2 border-t border-slate-200 bg-slate-100 p-2.5 rounded-xl">
+                      <input name="billing_month" value="{{ inv.billing_month }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      <input name="rent_amount" type="number" step="0.01" value="{{ inv.rent_amount }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      <input name="electricity_amount" type="number" step="0.01" value="{{ inv.electricity_amount }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      <select name="status" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold">
+                        <option value="pending" {% if inv.status != 'paid' %}selected{% endif %}>Pending</option>
+                        <option value="paid" {% if inv.status == 'paid' %}selected{% endif %}>Paid</option>
+                      </select>
+                      <button type="submit" class="py-1.5 px-3 rounded-lg bg-slate-950 text-white font-bold">Save Voucher</button>
+                    </form>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="space-y-6">
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <span class="text-[11px] font-black text-brand uppercase">AI Intelligence</span>
+                <h2 class="font-extrabold text-base text-slate-950">Predictive & Anomaly Alerts</h2>
+                <div class="p-3 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-xs">
+                  <strong class="text-indigo-950">Maintenance & Food Wastage AI:</strong>
+                  <p class="text-slate-800 mt-0.5">{{ predictions.maint_forecast }}</p>
+                  <p class="text-slate-900 font-semibold mt-1">Est. demand: <strong>{{ predictions.est_meal_demand }}</strong> meals (~{{ predictions.saved_portions }} saved).</p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-300 text-xs space-y-1">
+                  <strong class="text-amber-950">Anomaly Detection:</strong>
+                  {% for an in predictions.anomalies %}
+                    <div class="text-amber-950 font-medium">• {{ an }}</div>
+                  {% endfor %}
+                </div>
+                <div class="text-xs space-y-1.5">
+                  <div class="font-bold text-slate-900">Fee Defaulter Risk:</div>
+                  {% for d in predictions.defaulter_risks %}
+                    <div class="p-2 rounded-xl border border-slate-300 flex justify-between items-center">
+                      <div><strong class="text-slate-950">{{ d.name }}</strong> ({{ d.bed }}) • Rs. {{ "{:,.0f}".format(d.due) }}</div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-900">{{ d.risk }}</span>
+                    </div>
+                  {% else %}
+                    <div class="text-emerald-800 font-bold">No high-risk defaulters.</div>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Expense & Utility Tracking</h2>
+                <form method="POST" action="{{ url_for('add_expense') }}" class="space-y-2.5">
+                  <input name="title" required placeholder="Title (Rashan / Gas / Bijli / Water)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-slate-100 text-slate-950 font-semibold" />
+                  <div class="grid grid-cols-2 gap-2">
+                    <select name="category" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-slate-100 text-slate-950 font-semibold">
+                      <option>Mess & Rashan</option>
+                      <option>Bijli & Gas</option>
+                      <option>Water & Utility</option>
+                      <option>Maintenance</option>
+                    </select>
+                    <input name="amount" type="number" step="0.01" required placeholder="Amount (Rs.)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold">Record Expense</button>
+                </form>
+                <div class="space-y-2 pt-1">
+                  {% for exp in expenses[:5] %}
+                    <div class="flex justify-between items-center text-xs border-b border-slate-200 pb-1.5">
+                      <div>
+                        <div class="font-bold text-slate-950">{{ exp.title }}</div>
+                        <div class="text-[11px] font-medium text-slate-600">{{ exp.category }} • {{ exp.expense_date }}</div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <strong class="text-slate-950">Rs. {{ "{:,.0f}".format(exp.amount) }}</strong>
+                        <form method="POST" action="{{ url_for('delete_expense', expense_id=exp.id) }}">
+                          <button type="submit" class="text-rose-700 font-black hover:underline">×</button>
+                        </form>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-rooms" class="role-sec screen-flip-enter hidden grid lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-5">
+              <div>
+                <h2 class="font-extrabold text-base text-slate-950 mb-2">Add Room / Flat & Sub-Meter</h2>
+                <form method="POST" action="{{ url_for('add_room') }}" class="space-y-2.5 text-xs">
+                  <input name="room_number" required placeholder="Room or Flat Number (103 / Flat-B2)" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <select name="room_type" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    <option>Shared Hostel Room</option>
+                    <option>Private Executive Room</option>
+                    <option>Studio / 1-Bed Flat</option>
+                    <option>2-Bed Family Apartment</option>
+                  </select>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input name="meter_number" required placeholder="Meter Serial (MTR-103)" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                    <input name="initial_reading" type="number" step="0.01" value="0" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <input name="base_rate" type="number" step="0.01" value="18000" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white font-bold">Create Room & Sub-Meter</button>
+                </form>
+              </div>
+
+              <hr class="border-slate-200" />
+
+              <div>
+                <h3 class="font-extrabold text-sm text-slate-950 mb-2">Asset Inventory (Bed, Fan, AC, Furniture)</h3>
+                <form method="POST" action="{{ url_for('add_asset') }}" class="space-y-2 text-xs">
+                  <select name="room_id" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    <option value="">General Property Asset</option>
+                    {% for r in rooms %}<option value="{{ r.id }}">Room {{ r.room_number }}</option>{% endfor %}
+                  </select>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input name="asset_name" required placeholder="Split AC / Iron Bed" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                    <input name="tag_code" placeholder="Tag (AC-102)" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <select name="condition_status" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    <option value="good">Good Condition</option>
+                    <option value="repair_needed">Repair Needed</option>
+                    <option value="damaged">Damaged</option>
+                  </select>
+                  <button type="submit" class="w-full py-2 rounded-xl bg-slate-950 text-white font-bold">Add Asset</button>
+                </form>
+              </div>
+
+              <hr class="border-slate-200" />
+
+              <div class="space-y-2">
+                <h3 class="font-extrabold text-sm text-slate-950">AI Smart Room Allotment</h3>
+                <form method="GET" action="{{ url_for('dashboard') }}" class="flex gap-2">
+                  <select name="pref" class="flex-1 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs bg-slate-100 text-slate-950 font-semibold">
+                    <option value="balanced" {% if pref == 'balanced' %}selected{% endif %}>Balanced Match</option>
+                    <option value="budget" {% if pref == 'budget' %}selected{% endif %}>Budget Friendly</option>
+                    <option value="quiet" {% if pref == 'quiet' %}selected{% endif %}>Quiet / Private</option>
+                    <option value="flat" {% if pref == 'flat' %}selected{% endif %}>Flat / Apartment</option>
+                  </select>
+                  <button type="submit" class="px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-bold">Match</button>
+                </form>
+                <div class="space-y-1.5 pt-1 text-xs">
+                  {% for item in ai_beds[:3] %}
+                    <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex justify-between items-center">
+                      <div><strong class="text-slate-950">{{ item.bed.bed_code }}</strong> • Rs. {{ "{:,.0f}".format(item.bed.monthly_rent) }}</div>
+                      <span class="px-2 py-0.5 rounded bg-slate-950 text-white text-[10px] font-extrabold">{{ item.score }}%</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-5">
+              <div class="space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-2">Edit Rooms, Flats & Sub-Meters ({{ rooms|length }})</h2>
+                <div class="space-y-2">
+                  {% for r in rooms %}
+                    <form method="POST" action="{{ url_for('update_room', room_id=r.id) }}" class="grid sm:grid-cols-6 gap-2 p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs items-center">
+                      <input name="room_number" value="{{ r.room_number }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-extrabold text-slate-950" />
+                      <input name="room_type" value="{{ r.room_type }}" class="sm:col-span-2 border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      <input name="meter_number" value="{{ r.sub_meter.meter_number if r.sub_meter else '' }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      <input name="last_reading" type="number" step="0.01" value="{{ r.sub_meter.last_reading if r.sub_meter else 0 }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      <button type="submit" class="py-1.5 px-3 rounded-lg bg-brand text-white font-bold">Update</button>
+                    </form>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-2">Room & Bed Inventory ({{ beds|length }})</h2>
+                <div class="grid sm:grid-cols-2 gap-4">
+                  {% for b in beds %}
+                    <div class="p-4 rounded-2xl border-2 border-slate-200 space-y-2.5 bg-white">
+                      <div class="flex justify-between items-start">
+                        <div>
+                          <strong class="text-sm font-extrabold text-slate-950">{{ b.bed_code }}</strong>
+                          <div class="text-[11px] font-medium text-slate-600">Room {{ b.room.room_number }} • {{ b.room.room_type }}</div>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold {% if b.status == 'vacant' %}bg-emerald-100 text-emerald-900 border border-emerald-300{% elif b.status == 'notice_period' %}bg-amber-100 text-amber-900 border border-amber-300{% else %}bg-slate-200 text-slate-900{% endif %}">
+                          {{ b.status.replace('_', ' ')|upper }}
+                        </span>
+                      </div>
+                      <form method="POST" action="{{ url_for('update_bed', bed_id=b.id) }}" class="space-y-2 text-xs">
+                        <div class="grid grid-cols-3 gap-2">
+                          <input name="bed_code" value="{{ b.bed_code }}" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-100 font-bold text-slate-950" />
+                          <input name="monthly_rent" type="number" step="0.01" value="{{ b.monthly_rent }}" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-100 text-slate-950 font-semibold" />
+                          <select name="status" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-100 text-slate-950 font-semibold">
+                            <option value="vacant" {% if b.status == 'vacant' %}selected{% endif %}>Vacant</option>
+                            <option value="occupied" {% if b.status == 'occupied' %}selected{% endif %}>Occupied</option>
+                            <option value="notice_period" {% if b.status == 'notice_period' %}selected{% endif %}>Notice</option>
+                          </select>
+                        </div>
+                        <input name="expected_vacant_date" value="{{ b.expected_vacant_date }}" placeholder="Vacate Date (YYYY-MM-DD)" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-100 text-slate-950 font-semibold" />
+                        <button type="submit" class="w-full py-1.5 rounded-lg bg-slate-950 text-white font-bold">Save Bed / Unit</button>
+                      </form>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <h3 class="font-extrabold text-sm text-slate-950 border-b-2 border-slate-100 pb-2">Registered Assets ({{ assets|length }})</h3>
+                <div class="grid sm:grid-cols-3 gap-2 text-xs">
+                  {% for a in assets %}
+                    <div class="p-2.5 rounded-xl border border-slate-300 bg-slate-100">
+                      <strong class="text-slate-950">{{ a.asset_name }}</strong> <span class="text-slate-600 font-semibold">({{ a.tag_code }})</span>
+                      <div class="text-[11px] font-medium text-slate-700">Room: {{ a.room.room_number if a.room else 'Common' }} • {{ a.condition_status|upper }}</div>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-tenants" class="role-sec screen-flip-enter hidden grid lg:grid-cols-3 gap-6">
+            <div class="space-y-6">
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Register New Student</h2>
+                <form method="POST" action="{{ url_for('onboard_tenant') }}" class="space-y-2.5 text-xs">
+                  <select name="bed_id" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    {% for b in beds if b.status == 'vacant' %}
+                      <option value="{{ b.id }}">{{ b.bed_code }} (Rs. {{ "{:,.0f}".format(b.monthly_rent) }}/mo)</option>
+                    {% endfor %}
+                  </select>
+                  <input name="full_name" required placeholder="Student Full Name" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <input name="email" type="email" required placeholder="Student Email" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <div class="grid grid-cols-2 gap-2">
+                    <input name="phone" required placeholder="Phone" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                    <input name="cnic_number" placeholder="CNIC / ID" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input name="deposit_amount" type="number" value="18000" required placeholder="Deposit" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                    <input name="billing_month" value="2026-12" required class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white font-bold">Register & Allot</button>
+                </form>
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Room Change Requests ({{ room_changes|length }})</h2>
+                {% for rc in room_changes %}
+                  <div class="p-3 rounded-xl border border-slate-300 text-xs space-y-2">
+                    <div>
+                      <strong class="text-slate-950">{{ rc.tenant.full_name if rc.tenant else 'Student' }}</strong> • <span class="uppercase font-extrabold text-brand">{{ rc.status }}</span>
+                      <div class="text-slate-700 font-medium">From {{ rc.current_bed.bed_code if rc.current_bed else '-' }} → To {{ rc.requested_bed.bed_code if rc.requested_bed else 'Any Vacant' }}</div>
+                      <div class="text-slate-800">{{ rc.reason }}</div>
+                    </div>
+                    {% if rc.status == 'pending' %}
+                      <div class="flex gap-2">
+                        <form method="POST" action="{{ url_for('decide_room_change', rc_id=rc.id, decision='approve') }}">
+                          <button type="submit" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Approve</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('decide_room_change', rc_id=rc.id, decision='reject') }}">
+                          <button type="submit" class="px-2.5 py-1 rounded bg-rose-100 text-rose-800 font-bold">Reject</button>
+                        </form>
+                      </div>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Active Students, Edit & Deposit Refund Settlement ({{ tenancies|length }})</h2>
+              <div class="space-y-3">
+                {% for ten in tenancies %}
+                  <div class="p-4 rounded-xl border-2 border-slate-200 space-y-3 text-xs bg-white">
+                    <div class="flex flex-wrap justify-between items-center gap-3">
+                      <div>
+                        <strong class="text-sm font-extrabold text-slate-950">{{ ten.tenant.full_name }}</strong>
+                        <span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-100 text-indigo-950 font-extrabold">{{ ten.bed.bed_code if ten.bed else '-' }}</span>
+                        <div class="text-slate-600 font-medium mt-1">{{ ten.tenant.email }} • {{ ten.tenant.phone }} • CNIC: {{ ten.tenant.cnic_number or 'N/A' }}</div>
+                        <div class="text-slate-800 font-semibold mt-0.5">
+                          Joined: {{ ten.join_date }} • Security Deposit: <strong>Rs. {{ "{:,.0f}".format(ten.deposit_amount) }}</strong>
+                          {% if ten.leave_date %}<span class="text-amber-800 font-extrabold"> • Date: {{ ten.leave_date }}</span>{% endif %}
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="toggleEdit('edit-stu-{{ ten.id }}')" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-950 font-bold">Edit</button>
+                        <form method="POST" action="{{ url_for('settle_tenancy', tenancy_id=ten.id) }}" class="flex items-center gap-1.5">
+                          <input type="hidden" name="archive_account" value="1" />
+                          <input name="deductions" type="number" step="0.01" value="0" placeholder="Deduction" class="w-24 border border-slate-300 rounded-lg px-2 py-1.5 bg-slate-100 text-slate-950 font-semibold" />
+                          <button type="submit" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">Refund & Archive</button>
+                        </form>
+                      </div>
+                    </div>
+
+                    <form id="edit-stu-{{ ten.id }}" method="POST" action="{{ url_for('edit_tenancy', tenancy_id=ten.id) }}" class="hidden space-y-2.5 pt-3 border-t border-slate-200 bg-slate-100 p-3.5 rounded-xl">
+                      <div class="grid sm:grid-cols-3 gap-2">
+                        <input name="full_name" value="{{ ten.tenant.full_name }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                        <input name="email" value="{{ ten.tenant.email }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                        <input name="phone" value="{{ ten.tenant.phone }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      </div>
+                      <div class="grid sm:grid-cols-4 gap-2">
+                        <input name="cnic_number" value="{{ ten.tenant.cnic_number }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                        <input name="deposit_amount" type="number" step="0.01" value="{{ ten.deposit_amount }}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                        <select name="bed_id" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold">
+                          <option value="{{ ten.bed_id }}">Keep {{ ten.bed.bed_code if ten.bed else 'Current' }}</option>
+                          {% for b in beds if b.status == 'vacant' %}
+                            <option value="{{ b.id }}">Move to {{ b.bed_code }}</option>
+                          {% endfor %}
+                        </select>
+                        <input name="new_password" placeholder="New Password" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                      </div>
+                      <button type="submit" class="px-4 py-1.5 rounded-lg bg-brand text-white font-bold">Save Student</button>
+                    </form>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-ops" class="role-sec screen-flip-enter hidden grid lg:grid-cols-3 gap-6">
+            <div class="space-y-6">
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Laundry Status Tracking ({{ laundry_items|length }})</h2>
+                {% for l in laundry_items %}
+                  <div class="p-3 rounded-xl border border-slate-300 text-xs flex justify-between items-center gap-2">
+                    <div>
+                      <strong class="text-slate-950">{{ l.tenant.full_name if l.tenant else 'Student' }}</strong> • {{ l.clothes_count }} clothes
+                      <div class="text-slate-600 font-medium">{{ l.notes or 'Standard wash' }}</div>
+                    </div>
+                    <form method="POST" action="{{ url_for('update_laundry_status', l_id=l.id) }}" class="flex gap-1">
+                      <select name="status" class="border border-slate-300 rounded px-2 py-1 bg-slate-100 text-slate-950 font-semibold">
+                        <option {% if l.status == 'received' %}selected{% endif %}>received</option>
+                        <option {% if l.status == 'washing' %}selected{% endif %}>washing</option>
+                        <option {% if l.status == 'ready' %}selected{% endif %}>ready</option>
+                        <option {% if l.status == 'delivered' %}selected{% endif %}>delivered</option>
+                      </select>
+                      <button type="submit" class="px-2 py-1 rounded bg-slate-950 text-white font-bold">Set</button>
+                    </form>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Lost & Found ({{ lost_found|length }})</h2>
+                {% for lf in lost_found %}
+                  <div class="p-3 rounded-xl border border-slate-300 text-xs flex justify-between items-center gap-2">
+                    <div>
+                      <span class="uppercase font-black text-brand">[{{ lf.item_type }}]</span> <strong class="text-slate-950">{{ lf.title }}</strong>
+                      <div class="text-slate-600 font-medium">{{ lf.location_detail }} • {{ lf.status|upper }}</div>
+                    </div>
+                    {% if lf.status == 'open' %}
+                      <form method="POST" action="{{ url_for('claim_lost_found', lf_id=lf.id) }}">
+                        <button type="submit" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Claimed</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="space-y-6">
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Mess Menu & Votes ({{ menu_votes|length }})</h2>
+                <form method="POST" action="{{ url_for('update_mess_menu') }}" class="space-y-2 bg-slate-100 p-3 rounded-xl border border-slate-300 text-xs">
+                  <select name="day_of_week" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold">
+                    {% for m in menus %}<option>{{ m.day_of_week }}</option>{% endfor %}
+                  </select>
+                  <input name="breakfast" placeholder="Breakfast" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                  <input name="lunch" placeholder="Lunch" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                  <input name="dinner" placeholder="Dinner" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                  <button type="submit" class="w-full py-1.5 rounded-lg bg-brand text-white font-bold">Update Day Menu</button>
+                </form>
+                <div class="space-y-1 text-xs">
+                  {% for mv in menu_votes[:4] %}
+                    <div class="p-2 rounded bg-slate-100 border border-slate-300 text-slate-900 font-semibold">Vote: <strong>{{ mv.dish_choice }}</strong> ({{ mv.day_of_week }})</div>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Feedback & AI Sentiment</h2>
+                {% for f in feedbacks[:4] %}
+                  <div class="p-3 rounded-xl border border-slate-300 text-xs space-y-1">
+                    <div class="flex justify-between font-bold">
+                      <span class="text-slate-950">{{ f.area }} ({{ f.rating }}/5 ★)</span>
+                      <span class="text-emerald-800">{{ f.sentiment }}</span>
+                    </div>
+                    <p class="text-slate-700 font-medium">{{ f.comment }}</p>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+              <h2 class="font-extrabold text-base text-slate-950">Warden & Staff Control</h2>
+              <form method="POST" action="{{ url_for('add_staff') }}" class="space-y-2 bg-slate-100 p-3 rounded-xl border border-slate-300 text-xs">
+                <input name="full_name" required placeholder="Warden / Staff Name" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                <input name="email" type="email" required placeholder="Login Email" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input name="phone" required placeholder="Phone" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                  <input name="password" value="manager123" required class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold" />
+                </div>
+                <button type="submit" class="w-full py-1.5 rounded-lg bg-slate-950 text-white font-bold">Register Staff</button>
+              </form>
+
+              <div class="space-y-2.5 pt-1">
+                {% for s in staff %}
+                  <div class="p-3 rounded-xl border border-slate-300 space-y-2 text-xs">
+                    <div class="flex justify-between items-center">
+                      <div>
+                        <strong class="text-slate-950">{{ s.full_name }}</strong> ({{ s.role|upper }})
+                        <div class="text-slate-600 font-medium">{{ s.email }} • {{ s.phone }}</div>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button type="button" onclick="toggleEdit('edit-stf-{{ s.id }}')" class="px-2 py-1 rounded bg-slate-200 text-slate-950 font-bold">Edit</button>
+                        {% if s.id != user.id %}
+                          <form method="POST" action="{{ url_for('delete_staff', user_id=s.id) }}">
+                            <button type="submit" class="px-2 py-1 rounded bg-rose-100 text-rose-800 font-bold">Remove</button>
+                          </form>
+                        {% endif %}
+                      </div>
+                    </div>
+                    <form id="edit-stf-{{ s.id }}" method="POST" action="{{ url_for('edit_staff', user_id=s.id) }}" class="hidden space-y-1.5 pt-2 border-t border-slate-200 bg-slate-100 p-2 rounded-lg">
+                      <input name="full_name" value="{{ s.full_name }}" class="w-full border border-slate-300 rounded px-2 py-1 bg-white text-slate-950 font-semibold" />
+                      <input name="email" value="{{ s.email }}" class="w-full border border-slate-300 rounded px-2 py-1 bg-white text-slate-950 font-semibold" />
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <input name="phone" value="{{ s.phone }}" class="border border-slate-300 rounded px-2 py-1 bg-white text-slate-950 font-semibold" />
+                        <input name="password" placeholder="New Password" class="border border-slate-300 rounded px-2 py-1 bg-white text-slate-950 font-semibold" />
+                      </div>
+                      <button type="submit" class="w-full py-1 rounded bg-brand text-white font-bold">Save Staff</button>
+                    </form>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-archive" class="role-sec screen-flip-enter hidden grid lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Archived Users ({{ archived_users|length }})</h2>
+              <div class="space-y-2.5 text-xs">
+                {% for au in archived_users %}
+                  <div class="p-3.5 rounded-xl border border-slate-300 bg-slate-100 flex justify-between items-center gap-2">
+                    <div>
+                      <strong class="text-slate-950">{{ au.full_name }}</strong>
+                      <span class="ml-1 px-2 py-0.5 rounded bg-slate-300 text-slate-950 text-[10px] font-black uppercase">{{ au.role }}</span>
+                      <div class="text-slate-700 font-medium mt-0.5">{{ au.email }} • {{ au.phone }}</div>
+                    </div>
+                    <form method="POST" action="{{ url_for('restore_user', user_id=au.id) }}">
+                      <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Restore</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <p class="text-xs font-medium text-slate-600">No archived users yet.</p>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Settled Tenancies & Refunds ({{ past_tenancies|length }})</h2>
+              <div class="space-y-2.5 text-xs">
+                {% for pt in past_tenancies %}
+                  <div class="p-3.5 rounded-xl border border-slate-300 space-y-1">
+                    <div class="flex justify-between">
+                      <strong class="text-slate-950">{{ pt.tenant.full_name if pt.tenant else 'Former Resident' }}</strong>
+                      <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-950 font-extrabold">{{ pt.bed.bed_code if pt.bed else '-' }}</span>
+                    </div>
+                    <div class="text-slate-700 font-medium">Joined: {{ pt.join_date }} → Left: {{ pt.leave_date or '-' }}</div>
+                    <div class="text-slate-900 font-semibold">Deposit: Rs. {{ "{:,.0f}".format(pt.deposit_amount) }} • <strong>{{ pt.deposit_status|upper }}</strong></div>
+                  </div>
+                {% else %}
+                  <p class="text-xs font-medium text-slate-600">No settled tenancies yet.</p>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Master Audit Trail</h2>
+              <div class="space-y-2 text-xs max-h-96 overflow-y-auto">
+                {% for log in audit_logs %}
+                  <div class="p-2.5 rounded-xl bg-slate-100 border border-slate-300">
+                    <div class="font-bold text-slate-950">{{ log.action }}</div>
+                    <div class="text-[11px] font-medium text-slate-600 mt-0.5">By {{ log.actor_email }}</div>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-branding" class="role-sec screen-flip-enter hidden grid lg:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">White-Label Branding & Fee Rules</h2>
+              <form method="POST" action="{{ url_for('update_whitelabel') }}" class="space-y-3 text-xs">
+                <div class="grid grid-cols-3 gap-3">
+                  <div class="col-span-2">
+                    <label class="block font-bold text-slate-900 mb-1">Property / Brand Name</label>
+                    <input name="name" value="{{ hostel.name }}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Logo Badge</label>
+                    <input name="logo_text" value="{{ hostel.logo_text }}" maxlength="4" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Brand Accent Color</label>
+                    <input name="primary_color" type="color" value="{{ hostel.primary_color }}" class="w-full h-10 border border-slate-300 rounded-xl p-1 bg-slate-100" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Electricity Rate (Rs./Unit)</label>
+                    <input name="electricity_rate" type="number" step="0.01" value="{{ hostel.electricity_rate }}" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Monthly Due Day (1–28)</label>
+                    <input name="rent_due_day" type="number" value="{{ hostel.rent_due_day }}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Late Fee / Day (Rs.)</label>
+                    <input name="late_fee_per_day" type="number" step="0.01" value="{{ hostel.late_fee_per_day }}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Property Address</label>
+                    <input name="address" value="{{ hostel.address }}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Official Contact Phone</label>
+                    <input name="phone" value="{{ hostel.phone }}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-900 mb-1">Receipt Footer Statement</label>
+                  <input name="receipt_footer" value="{{ hostel.receipt_footer }}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-bold shadow-sm">Save White-Label Configuration</button>
+              </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Launch New Hostel or Flat Complex</h2>
+              <form method="POST" action="{{ url_for('create_property') }}" class="space-y-3 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-900 mb-1">New Property Name</label>
+                  <input name="name" required placeholder="e.g. Pearl Heights Apartments / Girls Hostel" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-900 mb-1">Location / Full Address</label>
+                  <input name="address" required placeholder="Sector, Area, City" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Contact Phone</label>
+                    <input name="phone" placeholder="+92-300-0000000" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Unit Rate (Rs.)</label>
+                    <input name="electricity_rate" type="number" value="55" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-900 mb-1">Accent Color</label>
+                    <input name="primary_color" type="color" value="#4f46e5" class="w-full h-10 border border-slate-300 rounded-xl p-1 bg-slate-100" />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-950 text-white text-xs font-bold">Create & Switch to New Property</button>
+              </form>
+            </div>
+          </section>
+        </div>
+
+      {% elif user.role == 'manager' %}
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+          <div class="bg-white p-4 rounded-2xl border-2 border-emerald-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Available Rooms / Beds</div>
+            <div class="text-2xl font-black text-emerald-700 mt-1">{{ vacant_beds }}</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Occupied / Notice</div>
+            <div class="text-2xl font-black text-slate-950 mt-1">{{ occupied_beds }} <span class="text-xs font-extrabold text-amber-700">({{ notice_beds }})</span></div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border-2 border-rose-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Open Complaints</div>
+            <div class="text-2xl font-black text-rose-700 mt-1">{{ open_tickets }}</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border-2 border-indigo-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">AI Mess Demand</div>
+            <div class="text-2xl font-black text-indigo-800 mt-1">{{ predictions.est_meal_demand }}</div>
+          </div>
+        </section>
+
+        <div class="flip-stage">
+          <section id="sec-mgr-meter" class="role-sec screen-flip-enter grid lg:grid-cols-3 gap-6">
+            <div class="space-y-6">
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Student Attendance (Camera & Manual)</h2>
+                <form method="POST" action="{{ url_for('log_attendance') }}" class="space-y-2.5 text-xs">
+                  <select name="tenant_id" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    {% for t in tenancies %}
+                      <option value="{{ t.tenant.id }}">{{ t.tenant.full_name }} ({{ t.bed.bed_code if t.bed else '-' }})</option>
+                    {% endfor %}
+                  </select>
+                  <div class="grid grid-cols-2 gap-2">
+                    <select name="mode" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option value="AI Face Cam">AI Face Recognition</option>
+                      <option value="Manual Roll">Manual Attendance</option>
+                    </select>
+                    <input type="date" name="meal_date" value="2026-12-10" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-xl bg-brand text-white font-bold">Record Attendance</button>
+                </form>
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Sub-Meter Reading Entry</h2>
+                <form method="POST" action="{{ url_for('log_meter') }}" class="space-y-2.5 text-xs">
+                  <select name="room_id" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    {% for r in rooms %}
+                      <option value="{{ r.id }}">Unit {{ r.room_number }} (Prev: {{ r.sub_meter.last_reading if r.sub_meter else 0 }})</option>
+                    {% endfor %}
+                  </select>
+                  <input name="billing_month" value="2026-12" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <input name="curr_reading" type="number" step="0.01" required placeholder="Current Reading" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <button type="submit" class="w-full py-2 rounded-xl bg-slate-950 text-white font-bold">Submit Reading</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Room Allotment & Availability Board</h2>
+              <div class="grid sm:grid-cols-2 gap-3.5">
+                {% for b in beds %}
+                  <div class="p-4 rounded-2xl border-2 border-slate-200 flex justify-between items-start gap-2">
+                    <div>
+                      <strong class="text-sm font-extrabold text-slate-950">{{ b.bed_code }}</strong>
+                      <div class="text-xs font-medium text-slate-600 mt-0.5">Room {{ b.room.room_number }} • {{ b.room.room_type }}</div>
+                      <div class="text-xs font-bold text-slate-950 mt-1">Rs. {{ "{:,.0f}".format(b.monthly_rent) }}/month</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold {% if b.status == 'vacant' %}bg-emerald-100 text-emerald-900 border border-emerald-300{% elif b.status == 'notice_period' %}bg-amber-100 text-amber-900 border border-amber-300{% else %}bg-slate-200 text-slate-900{% endif %}">
+                      {{ b.status.replace('_', ' ')|upper }}
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-mgr-ops" class="role-sec screen-flip-enter hidden grid lg:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Student Complaints & Laundry</h2>
+              {% for c in complaints %}
+                <div class="p-3.5 rounded-xl border border-slate-300 text-xs flex justify-between items-center gap-3">
+                  <div>
+                    <strong class="text-slate-950">{{ c.category }}</strong> ({{ c.status|upper }}): <span class="text-slate-800">{{ c.description }}</span>
+                  </div>
+                  {% if c.status != 'resolved' %}
+                    <form method="POST" action="{{ url_for('resolve_complaint', complaint_id=c.id) }}">
+                      <button type="submit" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold">Resolve</button>
+                    </form>
+                  {% endif %}
+                </div>
+              {% endfor %}
+              {% for l in laundry_items %}
+                <div class="p-3 rounded-xl border border-slate-300 text-xs flex justify-between items-center">
+                  <span class="text-slate-900 font-semibold">Laundry: <strong>{{ l.tenant.full_name if l.tenant else 'Student' }}</strong> ({{ l.clothes_count }} pcs)</span>
+                  <form method="POST" action="{{ url_for('update_laundry_status', l_id=l.id) }}" class="flex gap-1">
+                    <select name="status" class="border border-slate-300 rounded px-2 py-1 bg-slate-100 text-slate-950 font-semibold">
+                      <option {% if l.status == 'received' %}selected{% endif %}>received</option>
+                      <option {% if l.status == 'washing' %}selected{% endif %}>washing</option>
+                      <option {% if l.status == 'ready' %}selected{% endif %}>ready</option>
+                      <option {% if l.status == 'delivered' %}selected{% endif %}>delivered</option>
+                    </select>
+                    <button type="submit" class="px-2 py-1 rounded bg-slate-950 text-white font-bold">Save</button>
+                  </form>
+                </div>
+              {% endfor %}
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Weekly Mess Menu</h2>
+              <form method="POST" action="{{ url_for('update_mess_menu') }}" class="grid grid-cols-2 gap-2.5 bg-slate-100 p-3.5 rounded-xl border border-slate-300 text-xs">
+                <select name="day_of_week" class="border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-950 font-semibold">
+                  {% for m in menus %}<option>{{ m.day_of_week }}</option>{% endfor %}
+                </select>
+                <input name="breakfast" placeholder="Breakfast" class="border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-950 font-semibold" />
+                <input name="lunch" placeholder="Lunch" class="border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-950 font-semibold" />
+                <input name="dinner" placeholder="Dinner" class="border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-950 font-semibold" />
+                <button type="submit" class="col-span-2 py-2 rounded-xl bg-brand text-white font-bold">Save Menu</button>
+              </form>
+              <table class="w-full text-xs text-left border-collapse">
+                <thead><tr class="border-b-2 border-slate-200 bg-slate-100 text-slate-800"><th class="p-2">Day</th><th class="p-2">Breakfast</th><th class="p-2">Lunch</th><th class="p-2">Dinner</th></tr></thead>
+                <tbody>
+                  {% for m in menus %}
+                    <tr class="border-b border-slate-200"><td class="p-2 font-extrabold text-slate-950">{{ m.day_of_week }}</td><td class="p-2 text-slate-800 font-medium">{{ m.breakfast }}</td><td class="p-2 text-slate-800 font-medium">{{ m.lunch }}</td><td class="p-2 text-slate-800 font-medium">{{ m.dinner }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="sec-mgr-onboard" class="role-sec screen-flip-enter hidden grid lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+              <h2 class="font-extrabold text-base text-slate-950">Room Allotment & Check-In</h2>
+              <form method="POST" action="{{ url_for('onboard_tenant') }}" class="space-y-2.5 text-xs">
+                <select name="bed_id" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                  {% for b in beds if b.status == 'vacant' %}
+                    <option value="{{ b.id }}">{{ b.bed_code }} (Rs. {{ "{:,.0f}".format(b.monthly_rent) }}/mo)</option>
+                  {% endfor %}
+                </select>
+                <input name="full_name" required placeholder="Student Full Name" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                <input name="email" type="email" required placeholder="Email Address" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input name="phone" required placeholder="Phone" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <input name="cnic_number" placeholder="CNIC / ID" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input name="deposit_amount" type="number" value="18000" required class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <input name="billing_month" value="2026-12" required class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-white font-bold">Complete Allotment</button>
+              </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950">Visitor Entry Record</h2>
+              <form method="POST" action="{{ url_for('add_visitor') }}" class="space-y-2 bg-slate-100 p-3 rounded-xl border border-slate-300 text-xs">
+                <input name="visitor_name" required placeholder="Visitor Name" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-950 font-semibold" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input name="purpose" placeholder="Purpose" class="border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-950 font-semibold" />
+                  <input name="visit_date" type="date" value="2026-12-10" class="border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-950 font-semibold" />
+                </div>
+                <button type="submit" class="w-full py-2 rounded-lg bg-slate-950 text-white font-bold">Log Visitor</button>
+              </form>
+              <div class="space-y-2 text-xs">
+                {% for v in visitors[:5] %}
+                  <div class="p-2.5 rounded-xl border border-slate-300 flex justify-between">
+                    <span><strong class="text-slate-950">{{ v.visitor_name }}</strong> • <span class="text-slate-700 font-medium">{{ v.purpose }}</span></span>
+                    <span class="text-slate-600 font-semibold">{{ v.visit_date }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950">Notices & Events</h2>
+              <form method="POST" action="{{ url_for('add_announcement') }}" class="space-y-2 bg-slate-100 p-3 rounded-xl border border-slate-300 text-xs">
+                <input name="title" required placeholder="Notice Title" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-950 font-semibold" />
+                <textarea name="body" required rows="2" placeholder="Notice message..." class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-950 font-semibold"></textarea>
+                <button type="submit" class="w-full py-2 rounded-lg bg-brand text-white font-bold">Publish Notice</button>
+              </form>
+              <div class="space-y-2 text-xs">
+                {% for a in announcements[:4] %}
+                  <div class="p-3 rounded-xl border border-slate-300 bg-slate-100">
+                    <strong class="text-slate-950">{{ a.title }}</strong>
+                    <p class="text-slate-800 mt-0.5">{{ a.body }}</p>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </section>
+        </div>
+
+      {% else %}
+        <!-- STUDENT KPI CARDS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+          <div class="bg-white p-4 rounded-2xl border-2 border-slate-300 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">My Room / Bed</div>
+            <div class="text-xl font-black text-slate-950 mt-1">{{ tenancy.bed.bed_code if tenancy and tenancy.bed else 'Unassigned' }}</div>
+            <div class="text-[11px] font-medium text-slate-600 mt-0.5">{{ tenancy.bed.room.room_type if tenancy and tenancy.bed and tenancy.bed.room else 'Room / Flat' }}</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border-2 border-rose-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Fee Status (Due)</div>
+            <div class="text-xl font-black {% if due_total > 0 %}text-rose-700{% else %}text-emerald-700{% endif %} mt-1">Rs. {{ "{:,.0f}".format(due_total) }}</div>
+            <div class="text-[11px] font-medium text-slate-600 mt-0.5">Due: {{ hostel.rent_due_day }}th</div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border-2 border-indigo-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Security Deposit</div>
+            <div class="text-xl font-black text-indigo-800 mt-1">Rs. {{ "{:,.0f}".format(tenancy.deposit_amount if tenancy else 0) }}</div>
+            <div class="text-[11px] font-medium text-slate-600 mt-0.5">Status: <strong>{{ (tenancy.deposit_status if tenancy else 'held')|upper }}</strong></div>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm">
+            <div class="text-xs font-bold text-slate-600">Open Complaints</div>
+            <div class="text-xl font-black text-amber-800 mt-1">{{ open_my_tickets }}</div>
+            <div class="text-[11px] font-medium text-slate-600 mt-0.5">{% if tenancy and tenancy.leave_date %}Pass/Date: {{ tenancy.leave_date }}{% else %}Active Stay{% endif %}</div>
+          </div>
+        </section>
+
+        <div class="flip-stage">
+          <section id="sec-ten-billing" class="role-sec screen-flip-enter grid lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Fee Status, Vouchers & Receipts</h2>
+              <div class="space-y-3">
+                {% for inv in invoices %}
+                  <div class="p-4 rounded-xl border border-slate-300 flex flex-wrap justify-between items-center gap-3 text-xs">
+                    <div class="text-slate-900">
+                      <strong class="text-sm font-extrabold text-slate-950">{{ inv.billing_month }}</strong> — Rent Rs. {{ "{:,.0f}".format(inv.rent_amount) }} + Meter Rs. {{ "{:,.0f}".format(inv.electricity_amount) }} = <strong class="text-slate-950">Rs. {{ "{:,.0f}".format(inv.total_amount) }}</strong>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2.5 py-1 rounded-full font-extrabold {% if inv.status == 'paid' %}bg-emerald-100 text-emerald-900 border border-emerald-300{% else %}bg-amber-100 text-amber-900 border border-amber-300{% endif %}">{{ inv.status|upper }}</span>
+                      {% if inv.status == 'paid' %}
+                        <button type="button"
+                          onclick="openReceiptModal('{{ inv.receipt_number }}', '{{ user.full_name }}', '{{ tenancy.bed.bed_code if tenancy and tenancy.bed else '-' }}', '{{ inv.billing_month }}', '{{ '{:,.0f}'.format(inv.rent_amount) }}', '{{ '{:,.0f}'.format(inv.electricity_amount) }}', '{{ '{:,.0f}'.format(inv.total_amount) }}')"
+                          class="px-3 py-1.5 rounded-lg bg-brand text-white font-bold">View Receipt</button>
+                      {% else %}
+                        <form method="POST" action="{{ url_for('mark_paid', invoice_id=inv.id) }}">
+                          <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Pay Fee</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Room & Sub-Meter Details</h2>
+              <div class="p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs space-y-1 text-slate-900">
+                <div><strong>Resident:</strong> {{ user.full_name }}</div>
+                <div><strong>Unit / Bed:</strong> {{ tenancy.bed.bed_code if tenancy and tenancy.bed else 'Unassigned' }}</div>
+                <div><strong>Tariff:</strong> Rs. {{ "{:,.0f}".format(hostel.electricity_rate) }}/unit</div>
+              </div>
+              {% for rd in readings[:3] %}
+                <div class="p-2.5 rounded-xl bg-slate-100 border border-slate-300 text-xs flex justify-between text-slate-900">
+                  <span>{{ rd.billing_month }} ({{ rd.units_consumed }}u)</span>
+                  <strong>Rs. {{ "{:,.0f}".format(rd.total_bill) }}</strong>
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+
+          <section id="sec-ten-support" class="role-sec screen-flip-enter hidden grid lg:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-5">
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <h2 class="font-extrabold text-base text-slate-950">Submit Complaint (AI & Voice)</h2>
+                  <button type="button" onclick="startVoiceComplaint()" class="px-3 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-950 text-xs font-extrabold">🎤 Voice Input</button>
+                </div>
+                <form method="POST" action="{{ url_for('tenant_complaint') }}" class="space-y-3 text-xs">
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <select name="category" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option value="auto">AI Auto-Category</option>
+                      <option value="Electricity / AC">Electricity / AC</option>
+                      <option value="Plumbing / Water">Plumbing / Water</option>
+                      <option value="Wi-Fi & Housekeeping">Wi-Fi & Housekeeping</option>
+                      <option value="General Maintenance">General Maintenance</option>
+                    </select>
+                    <select name="priority" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option value="">AI Auto-Priority</option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </div>
+                  <textarea id="complaint-desc" name="description" required rows="3" placeholder="Type or speak your complaint..." class="w-full border border-slate-300 rounded-xl p-2.5 text-sm bg-slate-100 text-slate-950 font-medium"></textarea>
+                  <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-bold">Submit Complaint</button>
+                </form>
+              </div>
+
+              <hr class="border-slate-200" />
+
+              <div>
+                <h3 class="font-extrabold text-sm text-slate-950 mb-1.5">Room Change Request</h3>
+                <form method="POST" action="{{ url_for('tenant_room_change') }}" class="space-y-2 text-xs">
+                  <select name="requested_bed_id" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    <option value="">Any Available Room / Flat</option>
+                    {% for b in beds if b.status == 'vacant' %}
+                      <option value="{{ b.id }}">{{ b.bed_code }} (Rs. {{ "{:,.0f}".format(b.monthly_rent) }}/mo)</option>
+                    {% endfor %}
+                  </select>
+                  <input name="reason" required placeholder="Reason for changing room..." class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-slate-950 text-white font-bold">Request Room Change</button>
+                </form>
+              </div>
+
+              <hr class="border-slate-200" />
+
+              <div>
+                <h3 class="font-extrabold text-sm text-slate-950 mb-1.5">Leave / Gate Pass & Vacate Notice</h3>
+                <form method="POST" action="{{ url_for('tenant_vacate_notice') }}" class="flex flex-wrap gap-2 text-xs">
+                  <select name="pass_type" class="border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    <option value="Leave / Gate Pass">Leave / Gate Pass</option>
+                    <option value="Room Vacate Notice">Room Vacate Notice</option>
+                  </select>
+                  <input type="date" name="expected_vacant_date" required class="flex-1 border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Submit Pass</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">My Complaints & Room Requests</h2>
+              {% for c in complaints %}
+                <div class="p-3.5 rounded-xl border border-slate-300 text-xs space-y-1">
+                  <div class="flex justify-between font-bold">
+                    <span class="text-slate-950">{{ c.category }} ({{ c.priority|upper }})</span>
+                    <span class="{% if c.status == 'resolved' %}text-emerald-700{% else %}text-amber-800{% endif %}">{{ c.status|upper }}</span>
+                  </div>
+                  <p class="text-slate-800 font-medium">{{ c.description }}</p>
+                </div>
+              {% endfor %}
+              {% for rc in room_changes %}
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-900">
+                  <strong>Room Change ({{ rc.status|upper }}):</strong> {{ rc.reason }}
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+
+          <section id="sec-ten-menu" class="role-sec screen-flip-enter hidden grid lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-5">
+              <h2 class="font-extrabold text-base text-slate-950 border-b-2 border-slate-100 pb-3">Weekly Mess Menu & Digital Notice Board</h2>
+              <table class="w-full text-xs text-left border-collapse">
+                <thead><tr class="border-b-2 border-slate-200 bg-slate-100 text-slate-800"><th class="p-2.5">Day</th><th class="p-2.5">Breakfast</th><th class="p-2.5">Lunch</th><th class="p-2.5">Dinner</th></tr></thead>
+                <tbody>
+                  {% for m in menus %}
+                    <tr class="border-b border-slate-200"><td class="p-2.5 font-extrabold text-slate-950">{{ m.day_of_week }}</td><td class="p-2.5 text-slate-800 font-medium">{{ m.breakfast }}</td><td class="p-2.5 text-slate-800 font-medium">{{ m.lunch }}</td><td class="p-2.5 text-slate-800 font-medium">{{ m.dinner }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+
+              <form method="POST" action="{{ url_for('tenant_menu_vote') }}" class="flex flex-wrap gap-2 bg-slate-100 p-3 rounded-xl border border-slate-300 text-xs">
+                <select name="day_of_week" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-950 font-semibold">
+                  {% for m in menus %}<option>{{ m.day_of_week }}</option>{% endfor %}
+                </select>
+                <input name="dish_choice" required placeholder="Vote for next dish (e.g. Chicken Karahi)" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-slate-950 font-semibold" />
+                <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-brand text-white font-bold">Vote Menu</button>
+              </form>
+
+              <div class="space-y-2 text-xs">
+                <h3 class="font-extrabold text-sm text-slate-950">Digital Notice Board</h3>
+                {% for a in announcements[:4] %}
+                  <div class="p-3 rounded-xl border border-slate-300 bg-slate-100">
+                    <strong class="text-slate-950">{{ a.title }}</strong>
+                    <p class="text-slate-800 mt-0.5">{{ a.body }}</p>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="space-y-6">
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Book / Skip Meal</h2>
+                <form method="POST" action="{{ url_for('tenant_meal_opt') }}" class="space-y-2 text-xs">
+                  <div class="grid grid-cols-2 gap-2">
+                    <select name="meal_slot" class="border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option>Breakfast</option><option>Lunch</option><option selected>Dinner</option>
+                    </select>
+                    <input type="date" name="meal_date" value="2026-12-10" class="border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <select name="opted_in" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold">
+                    <option value="0">Skip Meal (Reduce Waste)</option>
+                    <option value="1">Opt In (Book Meal)</option>
+                  </select>
+                  <button type="submit" class="w-full py-2 rounded-xl bg-brand text-white font-bold">Save Meal Choice</button>
+                </form>
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Laundry Request</h2>
+                <form method="POST" action="{{ url_for('tenant_laundry_add') }}" class="space-y-2 text-xs">
+                  <input name="clothes_count" type="number" min="1" value="5" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <input name="notes" placeholder="Notes" class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <button type="submit" class="w-full py-2 rounded-xl bg-slate-950 text-white font-bold">Send Laundry</button>
+                </form>
+                {% for l in laundry_items[:3] %}
+                  <div class="p-2 rounded border border-slate-300 text-xs flex justify-between text-slate-900 font-semibold">
+                    <span>{{ l.clothes_count }} clothes</span>
+                    <strong class="text-brand uppercase">{{ l.status }}</strong>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3">
+                <h2 class="font-extrabold text-base text-slate-950">Feedback & Lost/Found</h2>
+                <form method="POST" action="{{ url_for('tenant_feedback_add') }}" class="space-y-2 text-xs">
+                  <div class="grid grid-cols-2 gap-2">
+                    <select name="area" class="border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option>Mess & Dining</option><option>Staff & Warden</option><option>Facilities</option>
+                    </select>
+                    <select name="rating" class="border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option>
+                    </select>
+                  </div>
+                  <input name="comment" required placeholder="Feedback on mess, staff or facilities..." class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  <button type="submit" class="w-full py-2 rounded-xl bg-brand text-white font-bold">Submit Rating</button>
+                </form>
+
+                <form method="POST" action="{{ url_for('add_lost_found') }}" class="space-y-2 text-xs pt-2 border-t border-slate-200">
+                  <div class="grid grid-cols-2 gap-2">
+                    <select name="item_type" class="border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold">
+                      <option value="lost">Lost Item</option><option value="found">Found Item</option>
+                    </select>
+                    <input name="title" required placeholder="Item name" class="border border-slate-300 rounded-xl px-2.5 py-2 bg-slate-100 text-slate-950 font-semibold" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-xl bg-slate-950 text-white font-bold">Post Lost / Found</button>
+                </form>
+              </div>
+            </div>
+          </section>
+        </div>
+      {% endif %}
+
+    </div>
+  </main>
+</div>
+
+<!-- BOTTOM-RIGHT FLOATING AI ASSISTANT LAUNCHER ICON -->
+<button type="button" onclick="toggleChatbot()" title="Open AI Assistant (English & Urdu)"
+  class="fixed bottom-5 right-5 z-40 flex items-center gap-2.5 pl-3.5 pr-4 py-3 rounded-full bg-brand text-white shadow-2xl hover:scale-105 transition no-print">
+  <span class="relative flex items-center justify-center">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+    </svg>
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white absolute -top-1 -right-1"></span>
+  </span>
+  <span class="text-xs font-bold">AI Assistant</span>
+</button>
+
+<!-- AI CHATBOT (URDU + ENGLISH + VOICE) -->
+<div id="ai-chatbot" class="fixed bottom-20 right-5 w-80 sm:w-96 bg-white rounded-2xl border-2 border-slate-300 shadow-2xl hidden flex-col overflow-hidden z-50 no-print">
+  <div class="px-4 py-3 bg-slate-950 text-white flex justify-between items-center">
+    <div>
+      <div class="font-bold text-xs">Smart AI Helpdesk (English / Urdu)</div>
+      <div class="text-[10px] text-slate-300">Ask about fee, mess timing, leave pass, or voice query</div>
+    </div>
+    <button type="button" onclick="toggleChatbot()" class="text-white/90 hover:text-white text-sm font-bold">×</button>
+  </div>
+  <div id="chat-messages" class="p-3.5 space-y-2.5 h-60 overflow-y-auto text-xs bg-slate-100">
+    <div class="p-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium">
+      Hi {{ user.full_name }}! Ask in English or Roman Urdu about fee due date, mess timings, or leave passes.
+    </div>
+  </div>
+  <form onsubmit="sendChatMessage(event)" class="p-2.5 border-t border-slate-300 bg-white flex gap-1.5">
+    <button type="button" onclick="startVoiceChat()" title="Voice Query" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-950 text-xs font-bold">🎤</button>
+    <input id="chat-input" type="text" required placeholder="Ask a question..." class="flex-1 border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-slate-100 text-slate-950 font-semibold focus:outline-none" />
+    <button type="submit" class="px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-bold">Ask</button>
+  </form>
+</div>
+
+<!-- OFFICIAL WHITE-LABEL PRINTABLE RECEIPT MODAL -->
+<div id="receipt-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+  <div class="bg-white max-w-md w-full rounded-2xl shadow-xl overflow-hidden border-2 border-slate-300">
+    <div class="p-5 text-white bg-slate-950 flex justify-between items-center">
+      <div>
+        <div class="font-bold text-lg">{{ hostel.name }}</div>
+        <div class="text-xs text-slate-300">{{ hostel.address }} • {{ hostel.phone }}</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-brand font-bold flex items-center justify-center">{{ hostel.logo_text }}</div>
+    </div>
+    <div class="p-5 space-y-3 text-xs text-slate-900">
+      <div class="flex justify-between text-slate-600 font-semibold">
+        <span id="m-rec-no">REC-001</span>
+        <span>OFFICIAL PAID RECEIPT</span>
+      </div>
+      <div class="border-y border-slate-300 py-2.5 space-y-1.5">
+        <div class="flex justify-between"><span>Resident:</span><strong id="m-rec-tenant">-</strong></div>
+        <div class="flex justify-between"><span>Unit / Bed:</span><strong id="m-rec-bed">-</strong></div>
+        <div class="flex justify-between"><span>Billing Month:</span><strong id="m-rec-month">-</strong></div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex justify-between"><span>Monthly Rent:</span><span>Rs. <span id="m-rec-rent">0</span></span></div>
+        <div class="flex justify-between"><span>Sub-Meter Electricity:</span><span>Rs. <span id="m-rec-bijli">0</span></span></div>
+        <div class="flex justify-between font-extrabold text-sm border-t border-slate-300 pt-2">
+          <span>Total Paid:</span><span class="text-emerald-700">Rs. <span id="m-rec-total">0</span></span>
+        </div>
+      </div>
+      <p class="text-center text-slate-600 font-medium pt-2">{{ hostel.receipt_footer }}</p>
+      <div class="flex gap-2 pt-3 no-print">
+        <button type="button" onclick="window.print()" class="flex-1 py-2 rounded-xl bg-brand text-white font-bold">Print / Save PDF</button>
+        <button type="button" onclick="closeReceiptModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-950 font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showSection(secId) {
+    document.querySelectorAll(".role-sec").forEach(el => {
+      el.classList.add("hidden");
+      el.classList.remove("screen-flip-enter");
+    });
+    const target = document.getElementById(secId);
+    if (target) {
+      target.classList.remove("hidden");
+      void target.offsetWidth;
+      target.classList.add("screen-flip-enter");
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      const handler = btn.getAttribute("onclick") || "";
+      const isMatch = handler === `showSection('${secId}')`;
+      btn.className = isMatch
+        ? "nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-white text-slate-950 font-extrabold shadow-sm"
+        : "nav-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900 text-slate-200 hover:bg-slate-800";
+    });
+  }
+
+  function toggleEdit(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("hidden");
+  }
+
+  function toggleChatbot() {
+    const box = document.getElementById("ai-chatbot");
+    if (!box) return;
+    box.classList.toggle("hidden");
+    box.classList.toggle("flex");
+  }
+
+  function startVoiceComplaint() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert("Voice speech recognition is not supported in this browser."); return; }
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.onresult = (ev) => {
+      const txt = ev.results[0][0].transcript;
+      const ta = document.getElementById("complaint-desc");
+      if (ta) ta.value = txt;
+    };
+    rec.start();
+  }
+
+  function startVoiceChat() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert("Voice speech recognition is not supported in this browser."); return; }
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.onresult = (ev) => {
+      const inp = document.getElementById("chat-input");
+      if (inp) inp.value = ev.results[0][0].transcript;
+    };
+    rec.start();
+  }
+
+  async function sendChatMessage(e) {
+    e.preventDefault();
+    const input = document.getElementById("chat-input");
+    const log = document.getElementById("chat-messages");
+    const msg = (input.value || "").trim();
+    if (!msg) return;
+
+    const userBubble = document.createElement("div");
+    userBubble.className = "p-2.5 rounded-xl bg-brand text-white ml-6 font-medium";
+    userBubble.textContent = msg;
+    log.appendChild(userBubble);
+    input.value = "";
+    log.scrollTop = log.scrollHeight;
+
+    try {
+      const res = await fetch("{{ url_for('api_ai_chat') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await res.json();
+      const botBubble = document.createElement("div");
+      botBubble.className = "p-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 mr-4 font-medium";
+      botBubble.textContent = data.reply || "How can I assist you?";
+      log.appendChild(botBubble);
+      log.scrollTop = log.scrollHeight;
+    } catch (err) {
+      const errBubble = document.createElement("div");
+      errBubble.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 mr-4 font-semibold";
+      errBubble.textContent = "Could not reach AI assistant right now.";
+      log.appendChild(errBubble);
+    }
+  }
+
+  function openReceiptModal(recNo, tenant, bed, month, rent, bijli, total) {
+    document.getElementById("m-rec-no").textContent = recNo;
+    document.getElementById("m-rec-tenant").textContent = tenant;
+    document.getElementById("m-rec-bed").textContent = bed;
+    document.getElementById("m-rec-month").textContent = month;
+    document.getElementById("m-rec-rent").textContent = rent;
+    document.getElementById("m-rec-bijli").textContent = bijli;
+    document.getElementById("m-rec-total").textContent = total;
+    const modal = document.getElementById("receipt-modal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeReceiptModal() {
+    const modal = document.getElementById("receipt-modal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+</script>
+{% endblock %}

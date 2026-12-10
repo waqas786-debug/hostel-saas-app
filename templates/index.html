@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Hostel & PG Management Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --brand-primary: #4f46e5;
+      --brand-secondary: #3730a3;
+      --brand-soft: #eef2ff;
+    }
+    .bg-brand { background-color: var(--brand-primary); }
+    .bg-brand-soft { background-color: var(--brand-soft); }
+    .text-brand { color: var(--brand-primary); }
+    .border-brand { border-color: var(--brand-primary); }
+    .sidebar-grad {
+      background: linear-gradient(180deg, var(--brand-primary) 0%, var(--brand-secondary) 100%);
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #printable-receipt, #printable-receipt * { visibility: visible; }
+      #printable-receipt { position: fixed; left: 0; top: 0; width: 100%; box-shadow: none; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#f5f6fa] text-slate-800 min-h-screen">
+
+  <!-- ==================== AUTHENTICATION GATE (LOGIN & REGISTER) ==================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-4xl w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden grid md:grid-cols-5">
+      <!-- Left Info Panel -->
+      <div class="md:col-span-2 sidebar-grad text-white p-8 flex flex-col justify-between">
+        <div>
+          <div class="w-12 h-12 rounded-2xl bg-white/20 font-bold flex items-center justify-center text-lg mb-5">PG</div>
+          <h1 class="text-2xl font-bold leading-snug">White-Label Hostel & PG SaaS</h1>
+          <p class="text-xs text-white/80 mt-2 leading-relaxed">
+            Enterprise multi-tenant property management with strict role isolation, automated sub-meter billing, official PDF receipts, and Gemini AI operations.
+          </p>
+        </div>
+
+        <div class="space-y-2.5 text-xs bg-black/15 p-4 rounded-2xl mt-8">
+          <div class="font-bold uppercase tracking-wider text-white/80">One-Click Demo Credentials</div>
+          <button type="button" onclick="fillDemo('owner@royal.com', 'owner123')" class="w-full text-left p-2 rounded-xl bg-white/10 hover:bg-white/20 transition">
+            <strong>Malik (Owner):</strong> owner@royal.com
+          </button>
+          <button type="button" onclick="fillDemo('manager@royal.com', 'manager123')" class="w-full text-left p-2 rounded-xl bg-white/10 hover:bg-white/20 transition">
+            <strong>Manager (Limited):</strong> manager@royal.com
+          </button>
+          <button type="button" onclick="fillDemo('ali@royal.com', 'tenant123')" class="w-full text-left p-2 rounded-xl bg-white/10 hover:bg-white/20 transition">
+            <strong>Tenant (Personal):</strong> ali@royal.com
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Forms -->
+      <div class="md:col-span-3 p-6 sm:p-8">
+        <div class="flex gap-2 bg-[#f5f6fa] p-1 rounded-xl mb-6 text-xs font-bold">
+          <button type="button" id="tab-login-btn" onclick="toggleAuthMode('login')" class="flex-1 py-2.5 rounded-lg bg-white shadow text-slate-900">Sign In</button>
+          <button type="button" id="tab-reg-btn" onclick="toggleAuthMode('register')" class="flex-1 py-2.5 rounded-lg text-slate-500">Create Account</button>
+        </div>
+
+        <div id="auth-error" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+
+        <!-- SIGN IN FORM -->
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+            <input id="login-email" type="email" required placeholder="name@company.com" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-[#f5f6fa]" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+            <input id="login-password" type="password" required placeholder="••••••••" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-[#f5f6fa]" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
+            Sign In to Workspace
+          </button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="reg-role" class="block text-xs font-semibold text-slate-600 mb-1">Account Role</label>
+              <select id="reg-role" onchange="updateRegisterFields()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]">
+                <option value="malik">Malik (Property Owner)</option>
+                <option value="manager">Manager (Operations Staff)</option>
+                <option value="tenant">Tenant (Resident)</option>
+              </select>
+            </div>
+            <div>
+              <label for="reg-name" class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+              <input id="reg-name" type="text" required placeholder="Full Legal Name" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="reg-email" class="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+              <input id="reg-email" type="email" required placeholder="user@example.com" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+            <div>
+              <label for="reg-password" class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+              <input id="reg-password" type="password" required minlength="6" placeholder="Min 6 characters" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="reg-phone" class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+              <input id="reg-phone" type="text" required placeholder="+92-300-0000000" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+            <div>
+              <label for="reg-cnic" class="block text-xs font-semibold text-slate-600 mb-1">National ID / CNIC</label>
+              <input id="reg-cnic" type="text" placeholder="35202-0000000-0" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+          </div>
+
+          <!-- Owner Property Fields -->
+          <div id="reg-owner-fields" class="space-y-3 pt-1">
+            <div>
+              <label for="reg-hostel-name" class="block text-xs font-semibold text-slate-600 mb-1">Property / Hostel Name</label>
+              <input id="reg-hostel-name" type="text" placeholder="e.g. Executive Residency" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+            <div>
+              <label for="reg-hostel-addr" class="block text-xs font-semibold text-slate-600 mb-1">Property Address</label>
+              <input id="reg-hostel-addr" type="text" placeholder="Street, Sector, City" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+            </div>
+          </div>
+
+          <!-- Manager / Tenant Existing Hostel Selection -->
+          <div id="reg-join-fields" class="hidden space-y-3 pt-1">
+            <div>
+              <label for="reg-hostel-select" class="block text-xs font-semibold text-slate-600 mb-1">Select Property / Hostel</label>
+              <select id="reg-hostel-select" onchange="populateRegBeds()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+            </div>
+            <div id="reg-bed-wrapper">
+              <label for="reg-bed-select" class="block text-xs font-semibold text-slate-600 mb-1">Select Vacant Bed (Optional)</label>
+              <select id="reg-bed-select" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-brand text-white text-sm font-semibold shadow-sm hover:opacity-95 transition">
+            Complete Registration
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN AUTHENTICATED WORKSPACE ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-full lg:w-64 sidebar-grad text-white flex flex-col justify-between p-4 shrink-0 no-print">
+      <div>
+        <div class="flex items-center gap-3 px-2 py-2 mb-6">
+          <div id="brand-logo" class="w-10 h-10 rounded-xl bg-white/20 font-bold flex items-center justify-center text-base">PG</div>
+          <div class="min-w-0">
+            <div id="brand-name" class="font-bold text-sm truncate">Property Name</div>
+            <div id="brand-sub" class="text-[11px] text-white/75 truncate">Address</div>
+          </div>
+        </div>
+
+        <div class="px-2 mb-4">
+          <span id="sidebar-role-pill" class="inline-block px-2.5 py-1 rounded-lg bg-white/15 text-[11px] font-bold uppercase tracking-wider">
+            ROLE PORTAL
+          </span>
+        </div>
+
+        <div class="text-[10px] uppercase tracking-wider text-white/65 font-semibold px-2 mb-2">Modules</div>
+        <nav id="sidebar-nav" class="space-y-1 text-xs font-medium"></nav>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-white/15 space-y-3">
+        <div class="px-2">
+          <div id="user-display-name" class="text-xs font-bold truncate">User Name</div>
+          <div id="user-display-email" class="text-[11px] text-white/70 truncate">user@email.com</div>
+        </div>
+        <button type="button" onclick="logout()" class="w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-white border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 no-print">
+        <div class="flex items-center gap-3 flex-1 max-w-md bg-[#f5f6fa] border border-slate-200/70 rounded-xl px-3.5 py-2">
+          <span class="text-slate-400 text-xs font-semibold">SEARCH</span>
+          <input id="global-search" oninput="handleSearch(this.value)" type="text" placeholder="Filter records by name, room, bed, or month..." class="bg-transparent text-xs sm:text-sm w-full focus:outline-none" />
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span id="active-screen-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-brand-soft text-brand">OVERVIEW</span>
+        </div>
+      </header>
+
+      <main class="px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+        <!-- ==================== 1. MALIK (OWNER) FULL-ACCESS PORTAL ==================== -->
+        <div id="portal-malik" class="hidden space-y-5">
+          <!-- Top 4 Visual KPI Cards -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-400 font-medium">Total Bed Capacity</div>
+                <div id="m-kpi-beds" class="text-2xl font-bold text-slate-800 mt-0.5">0</div>
+                <div class="text-[11px] text-slate-500 mt-1">
+                  Vacant: <strong id="m-kpi-vacant" class="text-emerald-600">0</strong> • Notice: <strong id="m-kpi-notice" class="text-amber-600">0</strong>
+                </div>
+              </div>
+              <div id="m-occupancy-donut" class="w-12 h-12 rounded-full flex items-center justify-center text-[11px] font-bold text-slate-700" style="background: conic-gradient(var(--brand-primary) 0%, #e2e8f0 0);">
+                <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center">0%</div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div>
+                  <div class="text-xs text-slate-400 font-medium">Collected Revenue</div>
+                  <div id="m-kpi-collected" class="text-xl font-bold text-slate-800 mt-0.5">Rs. 0</div>
+                </div>
+                <span class="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Settled</span>
+              </div>
+              <div class="mt-3">
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="m-collection-bar" class="h-full bg-brand rounded-full transition-all" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                  <span>Outstanding Receivables</span>
+                  <span id="m-kpi-pending" class="font-semibold text-rose-500">Rs. 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-400 font-medium">Security Deposits Held</div>
+                <div id="m-kpi-deposits" class="text-xl font-bold text-slate-800 mt-0.5">Rs. 0</div>
+                <div class="text-[11px] text-slate-400 mt-1">Active Tenant Escrow</div>
+              </div>
+              <div class="flex items-end gap-1 h-9">
+                <span class="w-1.5 h-3 bg-indigo-200 rounded-full"></span>
+                <span class="w-1.5 h-5 bg-indigo-300 rounded-full"></span>
+                <span class="w-1.5 h-4 bg-indigo-400 rounded-full"></span>
+                <span class="w-1.5 h-7 bg-indigo-500 rounded-full"></span>
+                <span class="w-1.5 h-9 bg-brand rounded-full"></span>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-400 font-medium">Net Operating Profit</div>
+                <div id="m-kpi-profit" class="text-xl font-bold text-emerald-600 mt-0.5">Rs. 0</div>
+                <div class="text-[11px] text-slate-400 mt-1">Expenses: <span id="m-kpi-expenses">Rs. 0</span></div>
+              </div>
+              <div class="flex items-end gap-1 h-9">
+                <span class="w-1.5 h-4 bg-emerald-200 rounded-full"></span>
+                <span class="w-1.5 h-6 bg-emerald-300 rounded-full"></span>
+                <span class="w-1.5 h-5 bg-emerald-400 rounded-full"></span>
+                <span class="w-1.5 h-8 bg-emerald-500 rounded-full"></span>
+                <span class="w-1.5 h-9 bg-emerald-600 rounded-full"></span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Sub-screen 1: Financial Ledger, AI Assistant & Expenses -->
+          <div id="malik-tab-finance" class="malik-view space-y-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-2">Owner AI Executive Assistant</h3>
+              <div class="flex gap-2">
+                <input id="ai-question-input" placeholder="Ask about pending rent, vacant beds, security deposits, or monthly net profit..." class="flex-1 border border-slate-200 rounded-xl px-3.5 py-2 text-sm bg-[#f5f6fa]" />
+                <button type="button" onclick="askMalikAi()" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold">Ask AI</button>
+              </div>
+              <div id="ai-assistant-reply" class="mt-3 text-sm bg-[#f5f6fa] p-3.5 rounded-xl border border-slate-200 hidden"></div>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-5">
+              <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="font-bold text-sm">Master Rent & Electricity Ledger (Full Edit & Receipt Control)</h3>
+                </div>
+                <div id="malik-invoices-list" class="space-y-2.5"></div>
+              </div>
+
+              <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+                <h3 class="font-bold text-sm">Operating Expenses (P&L)</h3>
+                <input id="exp-title" placeholder="Expense Description" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="exp-amount" type="number" placeholder="Amount (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <button type="button" onclick="addExpense()" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Record Expense</button>
+                <div id="malik-expenses-list" class="space-y-2 pt-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-screen 2: Rooms, Beds & Live Vacancy Management -->
+          <div id="malik-tab-inventory" class="malik-view hidden grid lg:grid-cols-3 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4">
+              <div>
+                <h3 class="font-bold text-sm mb-2">Add New Room & Sub-Meter</h3>
+                <div class="space-y-2">
+                  <input id="new-room-num" placeholder="Room Number (e.g. 103)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                  <input id="new-room-meter" placeholder="Sub-Meter Serial (e.g. MTR-103)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                  <input id="new-room-reading" type="number" value="0" placeholder="Initial Meter Reading" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                  <button type="button" onclick="createRoom()" class="w-full py-2 rounded-xl bg-brand text-white text-xs font-semibold">Create Room</button>
+                </div>
+              </div>
+              <hr class="border-slate-100" />
+              <div>
+                <h3 class="font-bold text-sm mb-2">Add New Bed</h3>
+                <div class="space-y-2">
+                  <select id="new-bed-room" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+                  <input id="new-bed-code" placeholder="Bed Code (e.g. 103-A)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                  <input id="new-bed-rent" type="number" placeholder="Monthly Rent (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                  <button type="button" onclick="createBed()" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Add Bed to Room</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">All Rooms & Beds (Click Edit to Modify Rent/Status)</h3>
+              <div id="malik-beds-grid" class="grid sm:grid-cols-2 gap-3"></div>
+            </div>
+          </div>
+
+          <!-- Sub-screen 3: Tenants Directory & Onboarding / Move-Out Settlement -->
+          <div id="malik-tab-tenants" class="malik-view hidden space-y-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">Active Tenants Directory (Full Edit Access)</h3>
+              <div id="malik-tenants-list" class="space-y-2.5"></div>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-5">
+              <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+                <h3 class="font-bold text-sm">Onboard New Tenant (+ AI ID Scan)</h3>
+                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2">
+                  <input type="file" id="malik-cnic-file" accept="image/*" class="text-xs w-full" />
+                  <button type="button" onclick="runAiCnicScan('malik')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Auto-Fill from ID Photo</button>
+                  <p id="malik-cnic-status" class="text-xs text-slate-600"></p>
+                </div>
+                <select id="malik-onboard-bed" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+                <input id="malik-ob-name" placeholder="Full Legal Name" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-ob-email" type="email" placeholder="Login Email" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-ob-phone" placeholder="Phone Number" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-ob-cnic" placeholder="CNIC / National ID" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-ob-address" placeholder="Permanent Address" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-ob-deposit" type="number" value="18000" placeholder="Security Deposit (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <button type="button" onclick="submitOnboarding('malik')" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Provision Tenant Account</button>
+              </div>
+
+              <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+                <h3 class="font-bold text-sm">Move-Out Security Deposit Settlement</h3>
+                <select id="malik-settle-tenancy" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+                <input id="malik-settle-rent" type="number" value="0" placeholder="Unpaid Rent Deduction (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-settle-bijli" type="number" value="0" placeholder="Final Electricity Deduction (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="malik-settle-damage" type="number" value="0" placeholder="Damage / Maintenance Charges (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <button type="button" onclick="submitSettlement('malik')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">Finalize Settlement & Release Bed</button>
+                <div id="malik-settlement-result" class="text-xs bg-[#f5f6fa] p-3 rounded-xl border border-slate-200 hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-screen 4: Operations (Sub-Meters, Complaints & Dining Menu) -->
+          <div id="malik-tab-ops" class="malik-view hidden grid lg:grid-cols-3 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">Sub-Meter Reading & AI OCR</h3>
+              <select id="malik-meter-room" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+              <input type="file" id="malik-meter-file" accept="image/*" class="text-xs w-full" />
+              <button type="button" onclick="runAiMeterScan('malik')" class="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold">Scan Meter Photo</button>
+              <p id="malik-meter-status" class="text-xs text-slate-500"></p>
+              <input id="malik-meter-month" value="2026-12" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="malik-meter-curr" type="number" placeholder="Current Reading" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="saveMeterReading('malik')" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Post Electricity Bill</button>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">All Maintenance Complaints</h3>
+              <div id="malik-complaints-list" class="space-y-2.5"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-2.5">
+              <h3 class="font-bold text-sm">Update Weekly Dining Menu</h3>
+              <select id="malik-menu-day" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]">
+                <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+                <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+              </select>
+              <input id="malik-menu-b" placeholder="Breakfast" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="malik-menu-l" placeholder="Lunch" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="malik-menu-d" placeholder="Dinner" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="saveMessMenu('malik')" class="w-full py-2 rounded-xl bg-brand text-white text-xs font-semibold">Save Menu</button>
+            </div>
+          </div>
+
+          <!-- Sub-screen 5: Staff Accounts & White-Label Settings -->
+          <div id="malik-tab-settings" class="malik-view hidden grid md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">Staff & Manager Access Control</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="staff-name" placeholder="Manager Name" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="staff-phone" placeholder="Phone Number" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="staff-email" type="email" placeholder="Manager Email" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                <input id="staff-pass" type="password" placeholder="Temporary Password" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              </div>
+              <button type="button" onclick="createStaff()" class="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Create Manager Account</button>
+              <div id="malik-staff-list" class="space-y-2 pt-2"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">White-Label Branding & Billing Policies</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="wl-name" class="block text-xs font-semibold mb-1">Property Name</label>
+                  <input id="wl-name" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                </div>
+                <div>
+                  <label for="wl-logo" class="block text-xs font-semibold mb-1">Brand Monogram</label>
+                  <input id="wl-logo" maxlength="4" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label for="wl-color" class="block text-xs font-semibold mb-1">Brand Color</label>
+                  <input id="wl-color" type="color" class="w-full h-10 border border-slate-200 rounded-xl p-1 bg-[#f5f6fa]" />
+                </div>
+                <div>
+                  <label for="wl-rate" class="block text-xs font-semibold mb-1">Unit Rate (Rs.)</label>
+                  <input id="wl-rate" type="number" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                </div>
+                <div>
+                  <label for="wl-late" class="block text-xs font-semibold mb-1">Late Fee / Day</label>
+                  <input id="wl-late" type="number" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+                </div>
+              </div>
+              <input id="wl-address" placeholder="Property Address" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="wl-phone" placeholder="Official Contact Phone" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="wl-footer" placeholder="Receipt Footer Statement" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="saveWhiteLabel()" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Save Branding & Rules</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 2. MANAGER LIMITED OPERATIONAL PORTAL ==================== -->
+        <div id="portal-manager" class="hidden space-y-5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm">
+              <div class="text-xs text-slate-400">Total Beds</div>
+              <div id="mgr-kpi-total" class="text-xl font-bold mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm">
+              <div class="text-xs text-slate-400">Vacant Beds</div>
+              <div id="mgr-kpi-vacant" class="text-xl font-bold text-emerald-600 mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm">
+              <div class="text-xs text-slate-400">Notice Period</div>
+              <div id="mgr-kpi-notice" class="text-xl font-bold text-amber-600 mt-1">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm">
+              <div class="text-xs text-slate-400">Open Tickets</div>
+              <div id="mgr-kpi-tickets" class="text-xl font-bold text-brand mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Manager Tab 1: Sub-Meter Entry + AI OCR -->
+          <div id="mgr-tab-meter" class="mgr-view grid md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">Room Sub-Meter Entry (+ AI OCR)</h3>
+              <select id="mgr-meter-room" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+              <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 space-y-2">
+                <input type="file" id="mgr-meter-file" accept="image/*" class="text-xs w-full" />
+                <button type="button" onclick="runAiMeterScan('mgr')" class="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold">Extract Reading via AI</button>
+                <p id="mgr-meter-status" class="text-xs text-slate-600"></p>
+              </div>
+              <input id="mgr-meter-month" value="2026-12" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-meter-curr" type="number" placeholder="Current Meter Reading" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="saveMeterReading('mgr')" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Submit Sub-Meter Reading</button>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">Recent Sub-Meter Logs</h3>
+              <div id="mgr-readings-list" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Manager Tab 2: Complaints & Dining Menu -->
+          <div id="mgr-tab-ops" class="mgr-view hidden grid md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">Assigned Maintenance Complaints</h3>
+              <div id="mgr-complaints-list" class="space-y-2.5"></div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">Update Weekly Dining Menu</h3>
+              <select id="mgr-menu-day" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]">
+                <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+                <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+              </select>
+              <input id="mgr-menu-b" placeholder="Breakfast" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-menu-l" placeholder="Lunch" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-menu-d" placeholder="Dinner" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="saveMessMenu('mgr')" class="w-full py-2 rounded-xl bg-brand text-white text-xs font-semibold">Save Dining Menu</button>
+            </div>
+          </div>
+
+          <!-- Manager Tab 3: Onboarding & Move-Out -->
+          <div id="mgr-tab-onboard" class="mgr-view hidden grid md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">New Tenant Onboarding (+ AI ID Scan)</h3>
+              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-2">
+                <input type="file" id="mgr-cnic-file" accept="image/*" class="text-xs w-full" />
+                <button type="button" onclick="runAiCnicScan('mgr')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Scan ID Card with AI</button>
+                <p id="mgr-cnic-status" class="text-xs text-slate-600"></p>
+              </div>
+              <select id="mgr-onboard-bed" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+              <input id="mgr-ob-name" placeholder="Full Legal Name" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-ob-email" type="email" placeholder="Tenant Login Email" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-ob-phone" placeholder="Phone Number" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-ob-cnic" placeholder="National ID / CNIC" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-ob-address" placeholder="Permanent Address" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-ob-deposit" type="number" value="18000" placeholder="Security Deposit (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="submitOnboarding('mgr')" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Complete Onboarding</button>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">Move-Out Deposit Settlement</h3>
+              <select id="mgr-settle-tenancy" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]"></select>
+              <input id="mgr-settle-rent" type="number" value="0" placeholder="Unpaid Rent Deduction (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-settle-bijli" type="number" value="0" placeholder="Final Electricity Deduction (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <input id="mgr-settle-damage" type="number" value="0" placeholder="Damage Charges (Rs.)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-[#f5f6fa]" />
+              <button type="button" onclick="submitSettlement('mgr')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">Settle & Vacate Bed</button>
+              <div id="mgr-settlement-result" class="text-xs bg-[#f5f6fa] p-3 rounded-xl border border-slate-200 hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 3. TENANT PERSONAL PORTAL ==================== -->
+        <div id="portal-tenant" class="hidden space-y-5">
+          <!-- Tenant Sub-screen 1: Rent & Receipts -->
+          <div id="ten-tab-rent" class="ten-view grid md:grid-cols-3 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-2">
+              <div class="text-xs text-slate-400">Assigned Accommodation</div>
+              <div id="ten-room-bed" class="text-xl font-bold text-slate-800">-</div>
+              <div class="text-xs text-slate-500">Security Deposit Held: <strong id="ten-deposit" class="text-brand">Rs. 0</strong></div>
+              <div id="ten-notice-banner" class="text-xs text-amber-700 font-semibold pt-1"></div>
+            </div>
+            <div class="md:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">My Monthly Rent & Utility Statements</h3>
+              <div id="ten-invoices-list" class="space-y-3"></div>
+            </div>
+          </div>
+
+          <!-- Tenant Sub-screen 2: Electricity Sub-Meter History -->
+          <div id="ten-tab-bijli" class="ten-view hidden bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">My Room Sub-Meter Electricity Logs</h3>
+            <div id="ten-readings-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Tenant Sub-screen 3: Personal Complaints & Vacate Notice -->
+          <div id="ten-tab-comp" class="ten-view hidden grid md:grid-cols-2 gap-5">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-3">
+              <h3 class="font-bold text-sm">Submit Maintenance Request (AI Auto-Classified)</h3>
+              <textarea id="ten-comp-desc" rows="3" placeholder="Describe the maintenance or facility issue in detail..." class="w-full border border-slate-200 rounded-xl p-3 text-sm bg-[#f5f6fa]"></textarea>
+              <button type="button" onclick="submitTenantComplaint()" class="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold">Submit Ticket</button>
+
+              <hr class="my-3 border-slate-100" />
+              <h3 class="font-bold text-sm">Submit Room Vacate Notice</h3>
+              <p class="text-xs text-slate-500">Notify property management of your intended departure date for deposit settlement.</p>
+              <div class="flex gap-2">
+                <input type="date" id="ten-leave-date" value="2026-12-30" class="border border-slate-200 rounded-xl px-3 py-2 text-sm flex-1 bg-[#f5f6fa]" />
+                <button type="button" onclick="submitTenantLeaveNotice()" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold">Submit Notice</button>
+              </div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+              <h3 class="font-bold text-sm mb-3">My Submitted Requests</h3>
+              <div id="ten-complaints-list" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Tenant Sub-screen 4: Weekly Dining Menu -->
+          <div id="ten-tab-menu" class="ten-view hidden bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">Weekly Dining & Mess Schedule</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead>
+                  <tr class="border-b bg-[#f5f6fa] text-xs uppercase text-slate-500">
+                    <th class="p-3">Day</th>
+                    <th class="p-3">Breakfast</th>
+                    <th class="p-3">Lunch</th>
+                    <th class="p-3">Dinner</th>
+                  </tr>
+                </thead>
+                <tbody id="ten-menu-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MALIK EDIT MODAL (BEDS / TENANTS / INVOICES) ==================== -->
+  <div id="edit-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white max-w-md w-full rounded-2xl shadow-xl p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="edit-modal-title" class="font-bold text-base">Edit Record</h3>
+        <button type="button" onclick="closeEditModal()" class="text-xs font-bold text-slate-400 hover:text-slate-700">CLOSE</button>
+      </div>
+      <div id="edit-modal-body" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== OFFICIAL BRANDED RECEIPT MODAL ==================== -->
+  <div id="receipt-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div id="printable-receipt" class="bg-white max-w-md w-full rounded-2xl shadow-xl overflow-hidden border">
+      <div id="rec-header" class="p-5 text-white bg-brand flex justify-between items-center">
+        <div>
+          <div id="rec-brand-name" class="font-bold text-lg">Property Name</div>
+          <div id="rec-brand-addr" class="text-xs opacity-90">Address</div>
+        </div>
+        <div id="rec-logo" class="w-10 h-10 rounded-xl bg-white/20 font-bold flex items-center justify-center">PG</div>
+      </div>
+      <div class="p-5 space-y-3 text-sm">
+        <div class="flex justify-between text-xs text-slate-500">
+          <span id="rec-num">REC-001</span>
+          <span id="rec-date">Date</span>
+        </div>
+        <div class="border-y py-2.5 space-y-1">
+          <div class="flex justify-between"><span class="text-slate-500">Resident Name:</span><strong id="rec-tenant">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Room / Bed:</span><strong id="rec-room">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Billing Period:</span><strong id="rec-month">-</strong></div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex justify-between"><span>Monthly Accommodation Rent</span><span id="rec-rent">Rs. 0</span></div>
+          <div class="flex justify-between"><span>Sub-Meter Electricity Charge</span><span id="rec-bijli">Rs. 0</span></div>
+          <div class="flex justify-between"><span>Late Payment Fee</span><span id="rec-late">Rs. 0</span></div>
+          <div class="flex justify-between font-bold text-base border-t pt-2">
+            <span>Amount Paid (<span id="rec-method">ONLINE</span>)</span>
+            <span id="rec-paid" class="text-emerald-600">Rs. 0</span>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500">
+            <span>Security Deposit Held:</span>
+            <span id="rec-deposit">Rs. 0</span>
+          </div>
+        </div>
+        <div class="text-center pt-2">
+          <span class="inline-block px-4 py-1 rounded-full border-2 border-emerald-600 text-emerald-700 font-extrabold text-xs tracking-widest">OFFICIAL PAID RECEIPT</span>
+          <p id="rec-footer" class="text-xs text-slate-500 mt-2">Thank you.</p>
+        </div>
+        <div class="flex gap-2 pt-3 no-print">
+          <button type="button" onclick="window.print()" class="flex-1 py-2 rounded-xl bg-brand text-white text-xs font-semibold">Print / Save PDF</button>
+          <button type="button" onclick="copyWhatsAppReceipt()" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Copy Summary</button>
+          <button type="button" onclick="closeReceipt()" class="px-3 py-2 rounded-xl bg-slate-200 text-xs font-semibold">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let authToken = localStorage.getItem("pg_saas_token") || null;
+    let workspace = null;
+    let publicHostels = [];
+    let currentTab = "";
+    let searchQuery = "";
+    let lastWhatsappText = "";
+
+    const sidebarConfigs = {
+      malik: [
+        { id: "malik-tab-finance", label: "1. Financial Ledger & AI" },
+        { id: "malik-tab-inventory", label: "2. Rooms & Beds Control" },
+        { id: "malik-tab-tenants", label: "3. Tenants & Settlements" },
+        { id: "malik-tab-ops", label: "4. Meters, Tickets & Menu" },
+        { id: "malik-tab-settings", label: "5. Staff & White-Label" },
+      ],
+      manager: [
+        { id: "mgr-tab-meter", label: "1. Meter Entry & AI OCR" },
+        { id: "mgr-tab-ops", label: "2. Tickets & Dining Menu" },
+        { id: "mgr-tab-onboard", label: "3. Onboarding & Move-Out" },
+      ],
+      tenant: [
+        { id: "ten-tab-rent", label: "1. My Rent & Receipts" },
+        { id: "ten-tab-bijli", label: "2. My Electricity Logs" },
+        { id: "ten-tab-comp", label: "3. Support & Vacate Notice" },
+        { id: "ten-tab-menu", label: "4. Weekly Dining Menu" },
+      ],
+    };
+
+    function authHeaders(isJson = true) {
+      const h = { Authorization: `Bearer ${authToken}` };
+      if (isJson) h["Content-Type"] = "application/json";
+      return h;
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        logout();
+        throw new Error(data.detail || "Session expired.");
+      }
+      if (!res.ok) {
+        throw new Error(data.detail || "Request failed.");
+      }
+      return data;
+    }
+
+    // ---------------- Auth Screen Logic ----------------
+    function toggleAuthMode(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("login-form").classList.toggle("hidden", !isLogin);
+      document.getElementById("register-form").classList.toggle("hidden", isLogin);
+      document.getElementById("tab-login-btn").className = isLogin
+        ? "flex-1 py-2.5 rounded-lg bg-white shadow text-slate-900"
+        : "flex-1 py-2.5 rounded-lg text-slate-500";
+      document.getElementById("tab-reg-btn").className = !isLogin
+        ? "flex-1 py-2.5 rounded-lg bg-white shadow text-slate-900"
+        : "flex-1 py-2.5 rounded-lg text-slate-500";
+      document.getElementById("auth-error").classList.add("hidden");
+    }
+
+    function fillDemo(email, password) {
+      toggleAuthMode("login");
+      document.getElementById("login-email").value = email;
+      document.getElementById("login-password").value = password;
+    }
+
+    function updateRegisterFields() {
+      const role = document.getElementById("reg-role").value;
+      document.getElementById("reg-owner-fields").classList.toggle("hidden", role !== "malik");
+      document.getElementById("reg-join-fields").classList.toggle("hidden", role === "malik");
+      document.getElementById("reg-bed-wrapper").classList.toggle("hidden", role !== "tenant");
+    }
+
+    async function loadPublicHostels() {
+      const res = await fetch("/api/public/hostels");
+      publicHostels = await res.json();
+      const sel = document.getElementById("reg-hostel-select");
+      sel.innerHTML = publicHostels.map(h => `<option value="${h.id}">${h.name} (${h.address})</option>`).join("");
+      populateRegBeds();
+    }
+
+    function populateRegBeds() {
+      const hId = Number(document.getElementById("reg-hostel-select").value);
+      const hostel = publicHostels.find(h => h.id === hId);
+      const bedSel = document.getElementById("reg-bed-select");
+      if (!hostel || !hostel.vacant_beds.length) {
+        bedSel.innerHTML = `<option value="">No vacant beds listed (Admin will assign)</option>`;
+        return;
+      }
+      bedSel.innerHTML = `<option value="">-- Select a Vacant Bed --</option>` + hostel.vacant_beds.map(b =>
+        `<option value="${b.id}">Bed ${b.bed_code} (Room ${b.room_number} • Rs. ${b.monthly_rent.toLocaleString()}/mo)</option>`
+      ).join("");
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById("auth-error");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("login-email").value,
+            password: document.getElementById("login-password").value,
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return showAuthError(data.detail || "Login failed.");
+        authToken = data.token;
+        localStorage.setItem("pg_saas_token", authToken);
+        await bootWorkspace();
+      } catch (err) {
+        showAuthError(err.message);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const role = document.getElementById("reg-role").value;
+      const bedVal = document.getElementById("reg-bed-select").value;
+      try {
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role,
+            full_name: document.getElementById("reg-name").value,
+            email: document.getElementById("reg-email").value,
+            password: document.getElementById("reg-password").value,
+            phone: document.getElementById("reg-phone").value,
+            cnic_number: document.getElementById("reg-cnic").value,
+            hostel_name: document.getElementById("reg-hostel-name").value,
+            hostel_address: document.getElementById("reg-hostel-addr").value,
+            hostel_id: Number(document.getElementById("reg-hostel-select").value || 0) || null,
+            bed_id: bedVal ? Number(bedVal) : null,
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return showAuthError(data.detail || "Registration failed.");
+        authToken = data.token;
+        localStorage.setItem("pg_saas_token", authToken);
+        await bootWorkspace();
+      } catch (err) {
+        showAuthError(err.message);
+      }
+    }
+
+    function logout() {
+      authToken = null;
+      workspace = null;
+      localStorage.removeItem("pg_saas_token");
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("auth-screen").classList.remove("hidden");
+      loadPublicHostels();
+    }
+
+    // ---------------- Workspace Boot & Navigation ----------------
+    async function bootWorkspace() {
+      if (!authToken) {
+        await loadPublicHostels();
+        return;
+      }
+      try {
+        workspace = await apiFetch("/api/workspace", { headers: authHeaders(false) });
+      } catch (err) {
+        return;
+      }
+
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
+
+      const h = workspace.hostel;
+      const u = workspace.user;
+      document.documentElement.style.setProperty("--brand-primary", h.primary_color);
+      document.documentElement.style.setProperty("--brand-secondary", h.secondary_color);
+      document.getElementById("brand-logo").textContent = h.logo_text;
+      document.getElementById("brand-name").textContent = h.name;
+      document.getElementById("brand-sub").textContent = `${h.address} • Rs. ${h.electricity_rate}/unit`;
+      document.getElementById("user-display-name").textContent = u.full_name;
+      document.getElementById("user-display-email").textContent = u.email;
+
+      const roleTitles = {
+        malik: "MALIK • FULL OWNER ACCESS",
+        manager: "MANAGER • LIMITED ACCESS",
+        tenant: "TENANT • PERSONAL PORTAL",
+      };
+      document.getElementById("sidebar-role-pill").textContent = roleTitles[u.role] || u.role.toUpperCase();
+
+      document.getElementById("portal-malik").classList.toggle("hidden", u.role !== "malik");
+      document.getElementById("portal-manager").classList.toggle("hidden", u.role !== "manager");
+      document.getElementById("portal-tenant").classList.toggle("hidden", u.role !== "tenant");
+
+      const tabs = sidebarConfigs[u.role];
+      if (!currentTab || !tabs.some(t => t.id === currentTab)) {
+        currentTab = tabs[0].id;
+      }
+      selectPortalTab(currentTab);
+
+      if (u.role === "malik") renderMalikPortal();
+      if (u.role === "manager") renderManagerPortal();
+      if (u.role === "tenant") renderTenantPortal();
+    }
+
+    function selectPortalTab(tabId) {
+      currentTab = tabId;
+      const role = workspace.user.role;
+      const viewClass = role === "malik" ? ".malik-view" : role === "manager" ? ".mgr-view" : ".ten-view";
+      document.querySelectorAll(viewClass).forEach(el => {
+        el.classList.toggle("hidden", el.id !== tabId);
+      });
+
+      const items = sidebarConfigs[role];
+      const activeObj = items.find(i => i.id === tabId);
+      document.getElementById("active-screen-badge").textContent = activeObj ? activeObj.label.toUpperCase() : "WORKSPACE";
+
+      document.getElementById("sidebar-nav").innerHTML = items.map(item => `
+        <button type="button" onclick="selectPortalTab('${item.id}')"
+          class="w-full text-left px-3 py-2.5 rounded-xl transition flex items-center justify-between ${item.id === tabId ? 'bg-white text-slate-900 font-bold shadow-sm' : 'text-white/85 hover:bg-white/10'}">
+          <span>${item.label}</span>
+          <span class="text-[10px] opacity-70">&gt;</span>
+        </button>
+      `).join("");
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      if (!workspace) return;
+      if (workspace.user.role === "malik") renderMalikPortal();
+      if (workspace.user.role === "manager") renderManagerPortal();
+      if (workspace.user.role === "tenant") renderTenantPortal();
+    }
+
+    // ---------------- RENDER 1: MALIK (OWNER) ----------------
+    function renderMalikPortal() {
+      const s = workspace.summary;
+      const h = workspace.hostel;
+
+      const pct = s.total_beds ? Math.round((s.occupied_beds / s.total_beds) * 100) : 0;
+      document.getElementById("m-kpi-beds").textContent = s.total_beds;
+      document.getElementById("m-kpi-vacant").textContent = s.vacant_beds;
+      document.getElementById("m-kpi-notice").textContent = s.notice_beds;
+      document.getElementById("m-occupancy-donut").style.background = `conic-gradient(var(--brand-primary) ${pct}%, #e2e8f0 0)`;
+      document.getElementById("m-occupancy-donut").innerHTML = `<div class="w-8 h-8 rounded-full bg-white flex items-center justify-center">${pct}%</div>`;
+
+      document.getElementById("m-kpi-collected").textContent = `Rs. ${s.collected_rent.toLocaleString()}`;
+      document.getElementById("m-kpi-pending").textContent = `Rs. ${s.pending_rent.toLocaleString()}`;
+      const pool = s.collected_rent + s.pending_rent;
+      document.getElementById("m-collection-bar").style.width = `${pool ? Math.round((s.collected_rent / pool) * 100) : 0}%`;
+      document.getElementById("m-kpi-deposits").textContent = `Rs. ${s.deposits_held.toLocaleString()}`;
+      document.getElementById("m-kpi-profit").textContent = `Rs. ${s.net_profit.toLocaleString()}`;
+      document.getElementById("m-kpi-expenses").textContent = `Rs. ${s.total_expenses.toLocaleString()}`;
+
+      // Invoices with Full Edit, Pay, Receipt & Delete
+      const invs = workspace.invoices.filter(i =>
+        !searchQuery || i.tenant_name.toLowerCase().includes(searchQuery) || i.bed_code.toLowerCase().includes(searchQuery) || i.billing_month.includes(searchQuery)
+      );
+      document.getElementById("malik-invoices-list").innerHTML = invs.map(inv => `
+        <div class="p-3.5 rounded-xl border border-slate-200/80 flex flex-wrap justify-between items-center gap-2 text-xs">
+          <div>
+            <strong class="text-sm">${inv.tenant_name}</strong> • Bed ${inv.bed_code} (${inv.billing_month})
+            <div class="text-slate-500 mt-0.5">Rent: Rs. ${inv.rent_amount.toLocaleString()} + Electricity: Rs. ${inv.electricity_amount.toLocaleString()} + Late Fee: Rs. ${inv.late_fee.toLocaleString()} = <strong>Rs. ${inv.total_amount.toLocaleString()}</strong></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-full font-bold ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${inv.status.toUpperCase()}</span>
+            ${inv.status === 'paid'
+              ? `<button type="button" onclick="openReceipt(${inv.id})" class="px-2.5 py-1.5 rounded-lg bg-brand text-white font-semibold">Receipt</button>`
+              : `<button type="button" onclick="payNow(${inv.id})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Mark Paid</button>`
+            }
+            <button type="button" onclick='openEditInvoiceModal(${JSON.stringify(inv)})' class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Edit</button>
+            <button type="button" onclick="deleteInvoice(${inv.id})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">Delete</button>
+          </div>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-400">No invoices found.</p>`;
+
+      // Expenses
+      document.getElementById("malik-expenses-list").innerHTML = workspace.expenses.map(e => `
+        <div class="flex justify-between items-center text-xs border-b border-slate-100 pb-2">
+          <div>
+            <div class="font-semibold">${e.title}</div>
+            <div class="text-[11px] text-slate-400">${e.expense_date}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <strong>Rs. ${e.amount.toLocaleString()}</strong>
+            <button type="button" onclick="deleteExpense(${e.id})" class="text-rose-500 hover:underline">Remove</button>
+          </div>
+        </div>
+      `).join("");
+
+      // Rooms & Beds
+      document.getElementById("new-bed-room").innerHTML = workspace.rooms.map(r =>
+        `<option value="${r.id}">Room ${r.room_number} (${r.meter_number})</option>`
+      ).join("");
+      document.getElementById("malik-meter-room").innerHTML = workspace.rooms.map(r =>
+        `<option value="${r.id}">Room ${r.room_number} (Prev: ${r.last_meter_reading})</option>`
+      ).join("");
+
+      document.getElementById("malik-beds-grid").innerHTML = workspace.beds.map(b => {
+        const badge = b.status === "vacant" ? "bg-emerald-100 text-emerald-800" : b.status === "notice_period" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700";
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200/80 space-y-2">
+            <div class="flex justify-between items-center">
+              <strong class="text-sm">Bed ${b.bed_code}</strong>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}">${b.status.replace('_', ' ').toUpperCase()}</span>
+            </div>
+            <div class="text-xs text-slate-500">Room ${b.room_number} • Rs. ${b.monthly_rent.toLocaleString()}/month</div>
+            ${b.expected_vacant_date ? `<div class="text-xs text-amber-700 font-semibold">Vacating: ${b.expected_vacant_date}</div>` : ''}
+            <div class="flex gap-1.5 pt-1">
+              <button type="button" onclick='openEditBedModal(${JSON.stringify(b)})' class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Edit Bed</button>
+              ${b.status !== 'occupied' ? `<button type="button" onclick="deleteBed(${b.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-semibold">Delete</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Tenants Directory
+      document.getElementById("malik-tenants-list").innerHTML = workspace.tenants.map(t => `
+        <div class="p-3.5 rounded-xl border border-slate-200/80 flex flex-wrap justify-between items-center gap-2 text-xs">
+          <div>
+            <strong class="text-sm">${t.name}</strong> • Bed ${t.bed_code} (Room ${t.room_number})
+            <div class="text-slate-500">${t.email} • ${t.phone} • CNIC: ${t.cnic_number || 'N/A'} • Deposit: <strong>Rs. ${t.deposit_amount.toLocaleString()}</strong></div>
+          </div>
+          <button type="button" onclick='openEditTenantModal(${JSON.stringify(t)})' class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold">Edit Profile & Deposit</button>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-400">No active tenants.</p>`;
+
+      const vacantBeds = workspace.beds.filter(b => b.status === "vacant");
+      document.getElementById("malik-onboard-bed").innerHTML = vacantBeds.length
+        ? vacantBeds.map(b => `<option value="${b.id}">Bed ${b.bed_code} (Room ${b.room_number} • Rs. ${b.monthly_rent}/mo)</option>`).join("")
+        : `<option value="">No vacant beds available</option>`;
+      document.getElementById("malik-settle-tenancy").innerHTML = workspace.tenants.map(t =>
+        `<option value="${t.tenancy_id}">${t.name} (Bed ${t.bed_code} • Deposit Rs. ${t.deposit_amount})</option>`
+      ).join("");
+
+      // Complaints
+      document.getElementById("malik-complaints-list").innerHTML = workspace.complaints.map(c => `
+        <div class="p-3 rounded-xl border border-slate-200/80 text-xs space-y-1.5">
+          <div class="flex justify-between font-bold">
+            <span>${c.tenant_name} (Room ${c.room_number}) • ${c.category}</span>
+            <span class="text-brand">${c.status.toUpperCase()}</span>
+          </div>
+          <p class="text-slate-600">${c.description}</p>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="setComplaintStatus(${c.id}, 'in_progress')" class="px-2 py-1 rounded bg-amber-100 text-amber-800 font-semibold">In Progress</button>
+            <button type="button" onclick="setComplaintStatus(${c.id}, 'resolved')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-semibold">Resolve</button>
+          </div>
+        </div>
+      `).join("");
+
+      // Staff
+      document.getElementById("malik-staff-list").innerHTML = workspace.staff.map(st => `
+        <div class="flex justify-between items-center p-2.5 rounded-xl bg-[#f5f6fa] text-xs">
+          <div>
+            <strong>${st.full_name}</strong> (${st.role.toUpperCase()})
+            <div class="text-slate-500">${st.email} • ${st.phone}</div>
+          </div>
+          ${st.id !== workspace.user.id ? `<button type="button" onclick="deleteStaff(${st.id})" class="px-2.5 py-1 rounded bg-rose-100 text-rose-700 font-semibold">Revoke</button>` : `<span class="text-[11px] font-bold text-brand">OWNER</span>`}
+        </div>
+      `).join("");
+
+      // White-Label Settings
+      document.getElementById("wl-name").value = h.name;
+      document.getElementById("wl-logo").value = h.logo_text;
+      document.getElementById("wl-color").value = h.primary_color;
+      document.getElementById("wl-rate").value = h.electricity_rate;
+      document.getElementById("wl-late").value = h.late_fee_per_day;
+      document.getElementById("wl-address").value = h.address;
+      document.getElementById("wl-phone").value = h.phone;
+      document.getElementById("wl-footer").value = h.receipt_footer;
+    }
+
+    // ---------------- RENDER 2: MANAGER (LIMITED ACCESS) ----------------
+    function renderManagerPortal() {
+      const st = workspace.operational_stats;
+      document.getElementById("mgr-kpi-total").textContent = st.total_beds;
+      document.getElementById("mgr-kpi-vacant").textContent = st.vacant_beds;
+      document.getElementById("mgr-kpi-notice").textContent = st.notice_beds;
+      document.getElementById("mgr-kpi-tickets").textContent = st.open_complaints;
+
+      document.getElementById("mgr-meter-room").innerHTML = workspace.rooms.map(r =>
+        `<option value="${r.id}">Room ${r.room_number} (${r.meter_number} • Prev: ${r.last_meter_reading})</option>`
+      ).join("");
+
+      document.getElementById("mgr-readings-list").innerHTML = workspace.readings.map(r => `
+        <div class="p-3 rounded-xl border border-slate-200/80 text-xs flex justify-between items-center">
+          <div>
+            <strong>Room ${r.room_number} (${r.billing_month})</strong>: ${r.prev_reading} -&gt; ${r.curr_reading} (${r.units_consumed} units)
+          </div>
+          <strong>Rs. ${r.total_bill.toLocaleString()}</strong>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-400">No meter readings logged yet.</p>`;
+
+      document.getElementById("mgr-complaints-list").innerHTML = workspace.complaints.map(c => `
+        <div class="p-3 rounded-xl border border-slate-200/80 text-xs space-y-2">
+          <div class="flex justify-between font-bold">
+            <span>${c.tenant_name} (Room ${c.room_number}) • ${c.category}</span>
+            <span>${c.status.toUpperCase()}</span>
+          </div>
+          <p class="text-slate-600">${c.description}</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="setComplaintStatus(${c.id}, 'in_progress')" class="px-2.5 py-1 rounded bg-amber-100 text-amber-800 font-semibold">In Progress</button>
+            <button type="button" onclick="setComplaintStatus(${c.id}, 'resolved')" class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-semibold">Mark Resolved</button>
+          </div>
+        </div>
+      `).join("");
+
+      const vacantBeds = workspace.beds.filter(b => b.status === "vacant");
+      document.getElementById("mgr-onboard-bed").innerHTML = vacantBeds.length
+        ? vacantBeds.map(b => `<option value="${b.id}">Bed ${b.bed_code} (Room ${b.room_number} • Rs. ${b.monthly_rent}/mo)</option>`).join("")
+        : `<option value="">No vacant beds available</option>`;
+      document.getElementById("mgr-settle-tenancy").innerHTML = workspace.tenants.map(t =>
+        `<option value="${t.tenancy_id}">${t.name} (Bed ${t.bed_code} • Deposit Rs. ${t.deposit_amount})</option>`
+      ).join("");
+    }
+
+    // ---------------- RENDER 3: TENANT (PERSONAL SCOPE ONLY) ----------------
+    function renderTenantPortal() {
+      const ten = workspace.tenancy;
+      if (ten) {
+        document.getElementById("ten-room-bed").textContent = `Room ${ten.room_number} • Bed ${ten.bed_code}`;
+        document.getElementById("ten-deposit").textContent = `Rs. ${ten.deposit_amount.toLocaleString()}`;
+        document.getElementById("ten-notice-banner").textContent = ten.leave_date ? `Vacate Notice Recorded: ${ten.leave_date}` : "";
+      } else {
+        document.getElementById("ten-room-bed").textContent = "Pending Room Assignment";
+      }
+
+      document.getElementById("ten-invoices-list").innerHTML = workspace.invoices.map(inv => `
+        <div class="p-3.5 rounded-xl border border-slate-200/80 flex flex-wrap justify-between items-center gap-2 text-xs">
+          <div>
+            <strong class="text-sm">Billing Month: ${inv.billing_month} • Total: Rs. ${inv.total_amount.toLocaleString()}</strong>
+            <div class="text-slate-500 mt-0.5">Rent: Rs. ${inv.rent_amount.toLocaleString()} + Electricity: Rs. ${inv.electricity_amount.toLocaleString()} + Late Fee: Rs. ${inv.late_fee.toLocaleString()}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full font-bold ${inv.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${inv.status.toUpperCase()}</span>
+            ${inv.status === 'paid'
+              ? `<button type="button" onclick="openReceipt(${inv.id})" class="px-3 py-1.5 rounded-lg bg-brand text-white font-semibold">Official Receipt</button>`
+              : `<button type="button" onclick="payNow(${inv.id})" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Pay Now</button>`
+            }
+          </div>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-400">No billing statements available yet.</p>`;
+
+      document.getElementById("ten-readings-list").innerHTML = workspace.readings.map(r => `
+        <div class="p-3 rounded-xl border border-slate-200/80 flex justify-between items-center text-xs">
+          <div><strong>${r.billing_month}</strong> • Prev: ${r.prev_reading} -&gt; Curr: ${r.curr_reading} (${r.units_consumed} units @ Rs. ${r.rate_per_unit})</div>
+          <strong class="text-brand">Rs. ${r.total_bill.toLocaleString()}</strong>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-400">No sub-meter readings recorded for your room.</p>`;
+
+      document.getElementById("ten-complaints-list").innerHTML = workspace.complaints.map(c => `
+        <div class="p-3 rounded-xl border border-slate-200/80 text-xs">
+          <div class="flex justify-between font-bold">
+            <span>${c.category} (${c.priority.toUpperCase()})</span>
+            <span class="text-brand">${c.status.toUpperCase()}</span>
+          </div>
+          <p class="text-slate-600 mt-1">${c.description}</p>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-400">You have not submitted any maintenance requests.</p>`;
+
+      document.getElementById("ten-menu-body").innerHTML = workspace.menus.map(m => `
+        <tr class="border-b border-slate-100">
+          <td class="p-3 font-bold">${m.day_of_week}</td>
+          <td class="p-3">${m.breakfast}</td>
+          <td class="p-3">${m.lunch}</td>
+          <td class="p-3">${m.dinner}</td>
+        </tr>
+      `).join("");
+    }
+
+    // ---------------- MALIK EDIT MODALS & ACTIONS ----------------
+    function closeEditModal() {
+      const m = document.getElementById("edit-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function openEditModal(title, html) {
+      document.getElementById("edit-modal-title").textContent = title;
+      document.getElementById("edit-modal-body").innerHTML = html;
+      const m = document.getElementById("edit-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function openEditBedModal(bed) {
+      openEditModal(`Edit Bed ${bed.bed_code}`, `
+        <input id="eb-code" value="${bed.bed_code}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="Bed Code" />
+        <input id="eb-rent" type="number" value="${bed.monthly_rent}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="Monthly Rent" />
+        <select id="eb-status" class="w-full border rounded-xl px-3 py-2 text-sm">
+          <option value="vacant" ${bed.status === 'vacant' ? 'selected' : ''}>Vacant</option>
+          <option value="occupied" ${bed.status === 'occupied' ? 'selected' : ''}>Occupied</option>
+          <option value="notice_period" ${bed.status === 'notice_period' ? 'selected' : ''}>Notice Period</option>
+        </select>
+        <input id="eb-date" value="${bed.expected_vacant_date || ''}" placeholder="Expected Vacant Date (YYYY-MM-DD)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        <button type="button" onclick="saveEditedBed(${bed.id})" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Save Bed Changes</button>
+      `);
+    }
+
+    async function saveEditedBed(bedId) {
+      await apiFetch(`/api/malik/beds/${bedId}`, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          bed_code: document.getElementById("eb-code").value,
+          monthly_rent: Number(document.getElementById("eb-rent").value),
+          status: document.getElementById("eb-status").value,
+          expected_vacant_date: document.getElementById("eb-date").value || null,
+        })
+      });
+      closeEditModal();
+      await bootWorkspace();
+    }
+
+    async function deleteBed(bedId) {
+      if (!confirm("Remove this bed permanently?")) return;
+      await apiFetch(`/api/malik/beds/${bedId}`, { method: "DELETE", headers: authHeaders(false) });
+      await bootWorkspace();
+    }
+
+    function openEditTenantModal(t) {
+      openEditModal(`Edit Resident: ${t.name}`, `
+        <input id="et-name" value="${t.name}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="Full Name" />
+        <input id="et-phone" value="${t.phone}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="Phone" />
+        <input id="et-cnic" value="${t.cnic_number || ''}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="CNIC" />
+        <input id="et-addr" value="${t.address || ''}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="Address" />
+        <input id="et-dep" type="number" value="${t.deposit_amount}" class="w-full border rounded-xl px-3 py-2 text-sm" placeholder="Security Deposit" />
+        <button type="button" onclick="saveEditedTenant(${t.tenancy_id})" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Update Resident Record</button>
+      `);
+    }
+
+    async function saveEditedTenant(tenancyId) {
+      await apiFetch(`/api/malik/tenants/${tenancyId}`, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          full_name: document.getElementById("et-name").value,
+          phone: document.getElementById("et-phone").value,
+          cnic_number: document.getElementById("et-cnic").value,
+          address: document.getElementById("et-addr").value,
+          deposit_amount: Number(document.getElementById("et-dep").value),
+        })
+      });
+      closeEditModal();
+      await bootWorkspace();
+    }
+
+    function openEditInvoiceModal(inv) {
+      openEditModal(`Edit Invoice (${inv.tenant_name} • ${inv.billing_month})`, `
+        <label class="block text-xs font-semibold">Monthly Rent (Rs.)</label>
+        <input id="ei-rent" type="number" value="${inv.rent_amount}" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        <label class="block text-xs font-semibold">Electricity Charge (Rs.)</label>
+        <input id="ei-bijli" type="number" value="${inv.electricity_amount}" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        <label class="block text-xs font-semibold">Late Fee (Rs.)</label>
+        <input id="ei-late" type="number" value="${inv.late_fee}" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        <label class="block text-xs font-semibold">Payment Status</label>
+        <select id="ei-status" class="w-full border rounded-xl px-3 py-2 text-sm">
+          <option value="pending" ${inv.status === 'pending' ? 'selected' : ''}>Pending</option>
+          <option value="paid" ${inv.status === 'paid' ? 'selected' : ''}>Paid</option>
+        </select>
+        <button type="button" onclick="saveEditedInvoice(${inv.id})" class="w-full py-2.5 rounded-xl bg-brand text-white text-xs font-semibold">Save Invoice Updates</button>
+      `);
+    }
+
+    async function saveEditedInvoice(invoiceId) {
+      await apiFetch(`/api/malik/invoices/${invoiceId}`, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          rent_amount: Number(document.getElementById("ei-rent").value),
+          electricity_amount: Number(document.getElementById("ei-bijli").value),
+          late_fee: Number(document.getElementById("ei-late").value),
+          status: document.getElementById("ei-status").value,
+        })
+      });
+      closeEditModal();
+      await bootWorkspace();
+    }
+
+    async function deleteInvoice(invoiceId) {
+      if (!confirm("Delete this invoice permanently?")) return;
+      await apiFetch(`/api/malik/invoices/${invoiceId}`, { method: "DELETE", headers: authHeaders(false) });
+      await bootWorkspace();
+    }
+
+    async function createRoom() {
+      await apiFetch("/api/malik/rooms", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          room_number: document.getElementById("new-room-num").value,
+          meter_number: document.getElementById("new-room-meter").value,
+          last_meter_reading: Number(document.getElementById("new-room-reading").value || 0),
+        })
+      });
+      document.getElementById("new-room-num").value = "";
+      document.getElementById("new-room-meter").value = "";
+      await bootWorkspace();
+    }
+
+    async function createBed() {
+      await apiFetch("/api/malik/beds", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          room_id: Number(document.getElementById("new-bed-room").value),
+          bed_code: document.getElementById("new-bed-code").value,
+          monthly_rent: Number(document.getElementById("new-bed-rent").value || 0),
+        })
+      });
+      document.getElementById("new-bed-code").value = "";
+      document.getElementById("new-bed-rent").value = "";
+      await bootWorkspace();
+    }
+
+    async function createStaff() {
+      await apiFetch("/api/malik/staff", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          full_name: document.getElementById("staff-name").value,
+          phone: document.getElementById("staff-phone").value,
+          email: document.getElementById("staff-email").value,
+          password: document.getElementById("staff-pass").value,
+          role: "manager",
+        })
+      });
+      document.getElementById("staff-name").value = "";
+      document.getElementById("staff-email").value = "";
+      document.getElementById("staff-pass").value = "";
+      await bootWorkspace();
+    }
+
+    async function deleteStaff(userId) {
+      if (!confirm("Revoke access for this staff member?")) return;
+      await apiFetch(`/api/malik/staff/${userId}`, { method: "DELETE", headers: authHeaders(false) });
+      await bootWorkspace();
+    }
+
+    async function addExpense() {
+      const title = document.getElementById("exp-title").value.trim();
+      const amount = Number(document.getElementById("exp-amount").value || 0);
+      if (!title || !amount) return;
+      await apiFetch("/api/malik/expenses", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ title, amount })
+      });
+      document.getElementById("exp-title").value = "";
+      document.getElementById("exp-amount").value = "";
+      await bootWorkspace();
+    }
+
+    async function deleteExpense(id) {
+      await apiFetch(`/api/malik/expenses/${id}`, { method: "DELETE", headers: authHeaders(false) });
+      await bootWorkspace();
+    }
+
+    async function saveWhiteLabel() {
+      await apiFetch("/api/malik/whitelabel", {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name: document.getElementById("wl-name").value,
+          logo_text: document.getElementById("wl-logo").value,
+          primary_color: document.getElementById("wl-color").value,
+          secondary_color: document.getElementById("wl-color").value,
+          electricity_rate: Number(document.getElementById("wl-rate").value || 55),
+          late_fee_per_day: Number(document.getElementById("wl-late").value || 100),
+          address: document.getElementById("wl-address").value,
+          phone: document.getElementById("wl-phone").value,
+          receipt_footer: document.getElementById("wl-footer").value,
+        })
+      });
+      alert("White-label branding and billing rules updated.");
+      await bootWorkspace();
+    }
+
+    async function askMalikAi() {
+      const question = document.getElementById("ai-question-input").value.trim();
+      if (!question) return;
+      const box = document.getElementById("ai-assistant-reply");
+      box.classList.remove("hidden");
+      box.textContent = "Analyzing live property data...";
+      const data = await apiFetch("/api/malik/ai/assistant", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ question })
+      });
+      box.textContent = data.reply;
+    }
+
+    // ---------------- SHARED OPERATIONAL & TENANT ACTIONS ----------------
+    async function runAiMeterScan(prefix) {
+      const fileInput = document.getElementById(`${prefix}-meter-file`);
+      const roomId = document.getElementById(`${prefix}-meter-room`).value;
+      if (!fileInput.files.length) return alert("Please select a meter photo first.");
+      const fd = new FormData();
+      fd.append("room_id", roomId);
+      fd.append("file", fileInput.files[0]);
+      document.getElementById(`${prefix}-meter-status`).textContent = "Scanning meter display with AI...";
+      const data = await apiFetch("/api/ai/scan-meter", { method: "POST", headers: authHeaders(false), body: fd });
+      document.getElementById(`${prefix}-meter-curr`).value = data.reading;
+      document.getElementById(`${prefix}-meter-status`).textContent = `${data.note} (Confidence: ${data.confidence})`;
+    }
+
+    async function saveMeterReading(prefix) {
+      try {
+        const data = await apiFetch("/api/meter-reading", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            room_id: Number(document.getElementById(`${prefix}-meter-room`).value),
+            billing_month: document.getElementById(`${prefix}-meter-month`).value,
+            curr_reading: Number(document.getElementById(`${prefix}-meter-curr`).value),
+            ai_scanned: true,
+          })
+        });
+        alert(`Electricity Bill Posted: ${data.calculation.units_consumed} units = Rs. ${data.calculation.total_bill}`);
+        document.getElementById(`${prefix}-meter-curr`).value = "";
+        await bootWorkspace();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function setComplaintStatus(id, status) {
+      await apiFetch(`/api/complaints/${id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ status })
+      });
+      await bootWorkspace();
+    }
+
+    async function saveMessMenu(prefix) {
+      await apiFetch("/api/mess-menu", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          day_of_week: document.getElementById(`${prefix}-menu-day`).value,
+          breakfast: document.getElementById(`${prefix}-menu-b`).value || "Paratha & Tea",
+          lunch: document.getElementById(`${prefix}-menu-l`).value || "Seasonal Curry & Rice",
+          dinner: document.getElementById(`${prefix}-menu-d`).value || "Chicken & Chapati",
+        })
+      });
+      alert("Weekly dining menu updated.");
+      await bootWorkspace();
+    }
+
+    async function runAiCnicScan(prefix) {
+      const fileInput = document.getElementById(`${prefix}-cnic-file`);
+      if (!fileInput.files.length) return alert("Please select an ID card image.");
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+      document.getElementById(`${prefix}-cnic-status`).textContent = "Extracting identity fields...";
+      const data = await apiFetch("/api/ai/scan-cnic", { method: "POST", headers: authHeaders(false), body: fd });
+      if (data.full_name) document.getElementById(`${prefix}-ob-name`).value = data.full_name;
+      if (data.cnic_number) document.getElementById(`${prefix}-ob-cnic`).value = data.cnic_number;
+      if (data.address) document.getElementById(`${prefix}-ob-address`).value = data.address;
+      document.getElementById(`${prefix}-cnic-status`).textContent = data.note || "Scan complete.";
+    }
+
+    async function submitOnboarding(prefix) {
+      try {
+        await apiFetch("/api/onboarding", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            bed_id: Number(document.getElementById(`${prefix}-onboard-bed`).value),
+            full_name: document.getElementById(`${prefix}-ob-name`).value,
+            email: document.getElementById(`${prefix}-ob-email`).value,
+            phone: document.getElementById(`${prefix}-ob-phone`).value,
+            cnic_number: document.getElementById(`${prefix}-ob-cnic`).value,
+            address: document.getElementById(`${prefix}-ob-address`).value,
+            deposit_amount: Number(document.getElementById(`${prefix}-ob-deposit`).value || 0),
+          })
+        });
+        alert("Tenant onboarded and account provisioned (Default Password: tenant123).");
+        await bootWorkspace();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function submitSettlement(prefix) {
+      const data = await apiFetch("/api/settle-moveout", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          tenancy_id: Number(document.getElementById(`${prefix}-settle-tenancy`).value),
+          unpaid_rent: Number(document.getElementById(`${prefix}-settle-rent`).value || 0),
+          final_electricity_bill: Number(document.getElementById(`${prefix}-settle-bijli`).value || 0),
+          damage_charges: Number(document.getElementById(`${prefix}-settle-damage`).value || 0),
+        })
+      });
+      const s = data.settlement;
+      const box = document.getElementById(`${prefix}-settlement-result`);
+      box.classList.remove("hidden");
+      box.innerHTML = `<strong>Settlement Finalized:</strong> Deposit Rs. ${s.security_deposit} | Deductions Rs. ${s.total_deductions} | <span class="text-emerald-700 font-bold">Net Refund: Rs. ${s.net_refund}</span>`;
+      await bootWorkspace();
+    }
+
+    async function payNow(invoiceId) {
+      const data = await apiFetch(`/api/invoices/${invoiceId}/pay`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ payment_method: "online" })
+      });
+      await bootWorkspace();
+      showReceiptData(data.receipt);
+    }
+
+    async function openReceipt(invoiceId) {
+      const receipt = await apiFetch(`/api/invoices/${invoiceId}/receipt`, { headers: authHeaders(false) });
+      showReceiptData(receipt);
+    }
+
+    function showReceiptData(r) {
+      document.getElementById("rec-header").style.backgroundColor = r.brand.primary_color;
+      document.getElementById("rec-brand-name").textContent = r.brand.name;
+      document.getElementById("rec-brand-addr").textContent = `${r.brand.address} • ${r.brand.phone}`;
+      document.getElementById("rec-logo").textContent = r.brand.logo_text;
+      document.getElementById("rec-num").textContent = r.receipt_number;
+      document.getElementById("rec-date").textContent = r.issued_at;
+      document.getElementById("rec-tenant").textContent = r.tenant.name;
+      document.getElementById("rec-room").textContent = `${r.tenant.room_number} / ${r.tenant.bed_code}`;
+      document.getElementById("rec-month").textContent = r.tenant.billing_month;
+      document.getElementById("rec-rent").textContent = `Rs. ${r.breakdown.rent_amount.toLocaleString()}`;
+      document.getElementById("rec-bijli").textContent = `Rs. ${r.breakdown.electricity_amount.toLocaleString()}`;
+      document.getElementById("rec-late").textContent = `Rs. ${r.breakdown.late_fee.toLocaleString()}`;
+      document.getElementById("rec-method").textContent = r.breakdown.payment_method;
+      document.getElementById("rec-paid").textContent = `Rs. ${r.breakdown.paid_amount.toLocaleString()}`;
+      document.getElementById("rec-deposit").textContent = `Rs. ${r.breakdown.deposit_held.toLocaleString()}`;
+      document.getElementById("rec-footer").textContent = r.brand.footer;
+      lastWhatsappText = r.whatsapp_text;
+
+      const modal = document.getElementById("receipt-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeReceipt() {
+      const modal = document.getElementById("receipt-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function copyWhatsAppReceipt() {
+      navigator.clipboard.writeText(lastWhatsappText);
+      alert("Receipt summary copied to clipboard.");
+    }
+
+    async function submitTenantComplaint() {
+      const description = document.getElementById("ten-comp-desc").value.trim();
+      if (!description) return alert("Please enter a description.");
+      const data = await apiFetch("/api/tenant/complaints", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ description })
+      });
+      alert(`Request submitted. AI Classification: ${data.ai_triage.category} (${data.ai_triage.priority.toUpperCase()})`);
+      document.getElementById("ten-comp-desc").value = "";
+      await bootWorkspace();
+    }
+
+    async function submitTenantLeaveNotice() {
+      await apiFetch("/api/tenant/leave-notice", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ expected_vacant_date: document.getElementById("ten-leave-date").value })
+      });
+      alert("Vacate notice submitted to property management.");
+      await bootWorkspace();
+    }
+
+    bootWorkspace();
+  </script>
+</body>
+</html>
