@@ -5,404 +5,290 @@ db = SQLAlchemy()
 
 
 class Hostel(db.Model):
+    __tablename__ = "hostels"
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(140), nullable=False)
-    slug = db.Column(db.String(100), unique=True, nullable=False)
-    logo_text = db.Column(db.String(8), default="PG")
+    name = db.Column(db.String(120), nullable=False)
+    logo_text = db.Column(db.String(10), default="RE")
     primary_color = db.Column(db.String(20), default="#4f46e5")
-    secondary_color = db.Column(db.String(20), default="#3730a3")
-    address = db.Column(db.String(255), default="")
-    phone = db.Column(db.String(50), default="")
+    secondary_color = db.Column(db.String(20), default="#312e81")
+    address = db.Column(db.String(255), default="Johar Town, Lahore")
+    phone = db.Column(db.String(40), default="+92-300-1234567")
     electricity_rate = db.Column(db.Float, default=55.0)
+    water_rate = db.Column(db.Float, default=15.0)
     rent_due_day = db.Column(db.Integer, default=5)
     late_fee_per_day = db.Column(db.Float, default=100.0)
-    receipt_footer = db.Column(db.String(255), default="Official Receipt")
+    dynamic_pricing_multiplier = db.Column(db.Float, default=1.0)
+    receipt_footer = db.Column(db.String(255), default="Computer generated official hostel receipt.")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class User(db.Model):
+    __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    role = db.Column(db.String(32), default="tenant")
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
     full_name = db.Column(db.String(120), nullable=False)
-    email = db.Column(db.String(140), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    phone = db.Column(db.String(40), default="")
+    cnic_number = db.Column(db.String(40), default="")
+    role = db.Column(db.String(20), nullable=False, default="tenant")  # malik, manager, tenant
     password_hash = db.Column(db.String(255), nullable=False)
-    phone = db.Column(db.String(50), default="")
-    cnic_number = db.Column(db.String(50), default="")
-    is_active = db.Column(db.Boolean, default=True)
-
-
-class UserProfile(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    guardian_name = db.Column(db.String(120), default="")
-    guardian_phone = db.Column(db.String(50), default="")
-
-
-class Building(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    name = db.Column(db.String(120), nullable=False)
-    code = db.Column(db.String(40), default="BLK-A")
-
-
-class Floor(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    building_id = db.Column(db.Integer, db.ForeignKey("building.id"), nullable=True)
-    name = db.Column(db.String(120), nullable=False)
-    level_number = db.Column(db.Integer, default=1)
+    habits_tag = db.Column(db.String(80), default="balanced")  # quiet, social, budget, flat
+    is_archived = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class Room(db.Model):
+    __tablename__ = "rooms"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    floor_id = db.Column(db.Integer, db.ForeignKey("floor.id"), nullable=True)
-    room_number = db.Column(db.String(50), nullable=False)
-    room_type = db.Column(db.String(80), default="Shared Room")
-    capacity = db.Column(db.Integer, default=2)
-    base_rate = db.Column(db.Float, default=18000.0)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    room_number = db.Column(db.String(40), nullable=False)
+    room_type = db.Column(db.String(80), default="Shared Hostel Room")
+    floor = db.Column(db.String(30), default="Ground")
+    smart_lock_id = db.Column(db.String(60), default="")
+    smart_lock_pin = db.Column(db.String(20), default="1234")
+    sub_meter = db.relationship("SubMeter", backref="room", uselist=False, cascade="all, delete-orphan")
 
 
-class RoomAmenity(db.Model):
+class SubMeter(db.Model):
+    __tablename__ = "sub_meters"
     id = db.Column(db.Integer, primary_key=True)
-    room_id = db.Column(db.Integer, db.ForeignKey("room.id"), nullable=False)
-    title = db.Column(db.String(120), nullable=False)
-    status = db.Column(db.String(32), default="working")
+    room_id = db.Column(db.Integer, db.ForeignKey("rooms.id"), nullable=False)
+    meter_number = db.Column(db.String(60), nullable=False)
+    last_reading = db.Column(db.Float, default=0.0)
+    water_last_reading = db.Column(db.Float, default=0.0)
+    is_smart_iot = db.Column(db.Boolean, default=True)
+
+
+class MeterReading(db.Model):
+    __tablename__ = "meter_readings"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    room_id = db.Column(db.Integer, db.ForeignKey("rooms.id"), nullable=False)
+    billing_month = db.Column(db.String(20), nullable=False)
+    prev_reading = db.Column(db.Float, default=0.0)
+    curr_reading = db.Column(db.Float, default=0.0)
+    units_consumed = db.Column(db.Float, default=0.0)
+    total_bill = db.Column(db.Float, default=0.0)
+    source = db.Column(db.String(30), default="manual")  # manual, smart_iot
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class Bed(db.Model):
+    __tablename__ = "beds"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    room_id = db.Column(db.Integer, db.ForeignKey("room.id"), nullable=False)
-    bed_code = db.Column(db.String(60), nullable=False)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    room_id = db.Column(db.Integer, db.ForeignKey("rooms.id"), nullable=False)
+    bed_code = db.Column(db.String(40), nullable=False)
     monthly_rent = db.Column(db.Float, default=18000.0)
-    status = db.Column(db.String(32), default="vacant")
-    expected_vacant_date = db.Column(db.String(32), default="")
-    room = db.relationship("Room", backref=db.backref("beds", lazy=True))
-
-
-class BedAssignmentHistory(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    bed_id = db.Column(db.Integer, db.ForeignKey("bed.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    assigned_on = db.Column(db.String(32), default="")
+    status = db.Column(db.String(30), default="vacant")  # vacant, occupied, notice_period
+    expected_vacant_date = db.Column(db.String(20), default="")
+    room = db.relationship("Room", backref="beds")
 
 
 class Tenancy(db.Model):
+    __tablename__ = "tenancies"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    bed_id = db.Column(db.Integer, db.ForeignKey("bed.id"), nullable=True)
-    join_date = db.Column(db.String(32), default="")
-    leave_date = db.Column(db.String(32), default="")
-    deposit_amount = db.Column(db.Float, default=0.0)
-    deposit_status = db.Column(db.String(32), default="held")
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    bed_id = db.Column(db.Integer, db.ForeignKey("beds.id"), nullable=True)
+    join_date = db.Column(db.String(20), default="2026-09-01")
+    leave_date = db.Column(db.String(20), default="")
+    deposit_amount = db.Column(db.Float, default=18000.0)
+    deposit_status = db.Column(db.String(30), default="held")  # held, refunded
+    agreement_signed = db.Column(db.Boolean, default=True)
+    agreement_signature = db.Column(db.String(120), default="")
     is_active = db.Column(db.Boolean, default=True)
     tenant = db.relationship("User", foreign_keys=[tenant_id])
-    bed = db.relationship("Bed", backref=db.backref("tenancies", lazy=True))
-
-
-class LeaseAgreement(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    tenancy_id = db.Column(db.Integer, db.ForeignKey("tenancy.id"), nullable=False)
-    agreement_code = db.Column(db.String(64), default="LEASE-01")
-    start_date = db.Column(db.String(32), default="")
-    notice_days = db.Column(db.Integer, default=30)
-
-
-class LeaseClause(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    lease_id = db.Column(db.Integer, db.ForeignKey("lease_agreement.id"), nullable=False)
-    heading = db.Column(db.String(120), default="")
-    details = db.Column(db.String(300), default="")
-
-
-class BillingCycle(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    month_label = db.Column(db.String(20), nullable=False)
-    is_closed = db.Column(db.Boolean, default=False)
-
-
-class LateFeeRule(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    grace_days = db.Column(db.Integer, default=5)
-    daily_penalty = db.Column(db.Float, default=100.0)
+    bed = db.relationship("Bed", foreign_keys=[bed_id])
 
 
 class Invoice(db.Model):
+    __tablename__ = "invoices"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenancy_id = db.Column(db.Integer, db.ForeignKey("tenancy.id"), nullable=False)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenancy_id = db.Column(db.Integer, db.ForeignKey("tenancies.id"), nullable=False)
     billing_month = db.Column(db.String(20), nullable=False)
     rent_amount = db.Column(db.Float, default=0.0)
     electricity_amount = db.Column(db.Float, default=0.0)
     late_fee = db.Column(db.Float, default=0.0)
     total_amount = db.Column(db.Float, default=0.0)
-    paid_amount = db.Column(db.Float, default=0.0)
-    status = db.Column(db.String(20), default="pending")
-    receipt_number = db.Column(db.String(64), default="")
-    paid_at = db.Column(db.DateTime, nullable=True)
-    tenancy = db.relationship("Tenancy", foreign_keys=[tenancy_id])
-
-
-class InvoiceLineItem(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    invoice_id = db.Column(db.Integer, db.ForeignKey("invoice.id"), nullable=False)
-    label = db.Column(db.String(140), default="")
-    amount = db.Column(db.Float, default=0.0)
-
-
-class Payment(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    invoice_id = db.Column(db.Integer, db.ForeignKey("invoice.id"), nullable=False)
-    amount = db.Column(db.Float, default=0.0)
-    method = db.Column(db.String(40), default="online")
-    reference_code = db.Column(db.String(80), default="")
-
-
-class Receipt(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    invoice_id = db.Column(db.Integer, db.ForeignKey("invoice.id"), nullable=False)
-    receipt_number = db.Column(db.String(80), default="")
-    issued_by = db.Column(db.String(40), default="system")
-
-
-class MeterTariff(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tariff_name = db.Column(db.String(100), default="Standard")
-    rate_per_unit = db.Column(db.Float, default=55.0)
-
-
-class SubMeter(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    room_id = db.Column(db.Integer, db.ForeignKey("room.id"), nullable=False)
-    meter_number = db.Column(db.String(60), default="MTR-01")
-    last_reading = db.Column(db.Float, default=0.0)
-    room = db.relationship("Room", backref=db.backref("sub_meter", uselist=False))
-
-
-class MeterReading(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    room_id = db.Column(db.Integer, db.ForeignKey("room.id"), nullable=False)
-    billing_month = db.Column(db.String(20), default="2026-12")
-    prev_reading = db.Column(db.Float, default=0.0)
-    curr_reading = db.Column(db.Float, default=0.0)
-    units_consumed = db.Column(db.Float, default=0.0)
-    rate_per_unit = db.Column(db.Float, default=55.0)
-    total_bill = db.Column(db.Float, default=0.0)
-    room = db.relationship("Room", foreign_keys=[room_id])
-
-
-class MeterPhoto(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    meter_reading_id = db.Column(db.Integer, db.ForeignKey("meter_reading.id"), nullable=False)
-    file_path = db.Column(db.String(255), default="")
-
-
-class ElectricityShare(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    meter_reading_id = db.Column(db.Integer, db.ForeignKey("meter_reading.id"), nullable=False)
-    tenancy_id = db.Column(db.Integer, db.ForeignKey("tenancy.id"), nullable=False)
-    share_amount = db.Column(db.Float, default=0.0)
-
-
-class ComplaintCategory(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    name = db.Column(db.String(100), default="General")
-    sla_hours = db.Column(db.Integer, default=24)
-
-
-class Complaint(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    room_id = db.Column(db.Integer, db.ForeignKey("room.id"), nullable=True)
-    category = db.Column(db.String(80), default="General")
-    priority = db.Column(db.String(24), default="medium")
-    description = db.Column(db.Text, nullable=False)
-    status = db.Column(db.String(24), default="open")
-
-
-class ComplaintComment(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    complaint_id = db.Column(db.Integer, db.ForeignKey("complaint.id"), nullable=False)
-    author_name = db.Column(db.String(120), default="")
-    note = db.Column(db.String(300), default="")
-
-
-class Vendor(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    name = db.Column(db.String(120), nullable=False)
-    service_type = db.Column(db.String(80), default="General")
-    phone = db.Column(db.String(50), default="")
-
-
-class MaintenanceTask(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    vendor_id = db.Column(db.Integer, db.ForeignKey("vendor.id"), nullable=True)
-    title = db.Column(db.String(160), nullable=False)
-    status = db.Column(db.String(32), default="pending")
-
-
-class ExpenseCategory(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    name = db.Column(db.String(100), default="General")
+    status = db.Column(db.String(20), default="pending")  # pending, paid
+    receipt_number = db.Column(db.String(40), default="")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    tenancy = db.relationship("Tenancy", backref="invoices")
 
 
 class Expense(db.Model):
+    __tablename__ = "expenses"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    title = db.Column(db.String(160), nullable=False)
-    category = db.Column(db.String(80), default="General")
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    title = db.Column(db.String(120), nullable=False)
+    category = db.Column(db.String(60), default="Mess & Rashan")
     amount = db.Column(db.Float, default=0.0)
-    expense_date = db.Column(db.String(32), default="")
+    expense_date = db.Column(db.String(20), default="2026-12-10")
 
 
-class MessMenu(db.Model):
+class Asset(db.Model):
+    __tablename__ = "assets"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    day_of_week = db.Column(db.String(24), nullable=False)
-    breakfast = db.Column(db.String(160), default="")
-    lunch = db.Column(db.String(160), default="")
-    dinner = db.Column(db.String(160), default="")
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    room_id = db.Column(db.Integer, db.ForeignKey("rooms.id"), nullable=True)
+    asset_name = db.Column(db.String(120), nullable=False)
+    tag_code = db.Column(db.String(40), default="")
+    condition_status = db.Column(db.String(30), default="good")
+    room = db.relationship("Room")
 
 
-class MealPlan(db.Model):
+class Complaint(db.Model):
+    __tablename__ = "complaints"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    plan_name = db.Column(db.String(100), default="Standard")
-    monthly_fee = db.Column(db.Float, default=6000.0)
-
-
-class MealAttendance(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    meal_date = db.Column(db.String(32), default="")
-    meal_slot = db.Column(db.String(60), default="Dinner")
-    opted_in = db.Column(db.Boolean, default=True)
-
-
-class VacateNotice(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    tenancy_id = db.Column(db.Integer, db.ForeignKey("tenancy.id"), nullable=False)
-    expected_vacant_date = db.Column(db.String(32), default="")
-    reason = db.Column(db.String(120), default="Vacate Notice")
-
-
-class DepositSettlement(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    tenancy_id = db.Column(db.Integer, db.ForeignKey("tenancy.id"), nullable=False)
-    security_deposit = db.Column(db.Float, default=0.0)
-    deductions = db.Column(db.Float, default=0.0)
-    net_refund = db.Column(db.Float, default=0.0)
-
-
-class StaffShift(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    shift_label = db.Column(db.String(80), default="Day Shift")
-    timings = db.Column(db.String(80), default="09:00 AM - 05:00 PM")
-
-
-class Announcement(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    title = db.Column(db.String(160), nullable=False)
-    body = db.Column(db.Text, nullable=False)
-
-
-class VisitorLog(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    visitor_name = db.Column(db.String(120), nullable=False)
-    purpose = db.Column(db.String(160), default="")
-    visit_date = db.Column(db.String(32), default="")
-
-
-class NotificationLog(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    channel = db.Column(db.String(40), default="system")
-    message = db.Column(db.String(255), default="")
-
-
-class AuditLog(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    actor_email = db.Column(db.String(140), default="system")
-    action = db.Column(db.String(255), default="")
-
-
-class LaundryRequest(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    clothes_count = db.Column(db.Integer, default=5)
-    notes = db.Column(db.String(255), default="")
-    status = db.Column(db.String(32), default="received")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    tenant = db.relationship("User", foreign_keys=[tenant_id])
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    category = db.Column(db.String(60), default="General Maintenance")
+    priority = db.Column(db.String(20), default="medium")
+    description = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default="open")
 
 
 class RoomChangeRequest(db.Model):
+    __tablename__ = "room_change_requests"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    current_bed_id = db.Column(db.Integer, db.ForeignKey("bed.id"), nullable=True)
-    requested_bed_id = db.Column(db.Integer, db.ForeignKey("bed.id"), nullable=True)
-    reason = db.Column(db.String(255), nullable=False)
-    status = db.Column(db.String(32), default="pending")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    current_bed_id = db.Column(db.Integer, db.ForeignKey("beds.id"), nullable=True)
+    requested_bed_id = db.Column(db.Integer, db.ForeignKey("beds.id"), nullable=True)
+    reason = db.Column(db.String(255), default="")
+    status = db.Column(db.String(20), default="pending")
     tenant = db.relationship("User", foreign_keys=[tenant_id])
     current_bed = db.relationship("Bed", foreign_keys=[current_bed_id])
     requested_bed = db.relationship("Bed", foreign_keys=[requested_bed_id])
 
 
-class FeedbackRating(db.Model):
+class WaitingListEntry(db.Model):
+    __tablename__ = "waiting_list"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    area = db.Column(db.String(64), default="Mess & Dining")
-    rating = db.Column(db.Integer, default=5)
-    comment = db.Column(db.String(300), default="")
-    sentiment = db.Column(db.String(32), default="Positive")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    tenant = db.relationship("User", foreign_keys=[tenant_id])
-
-
-class LostAndFoundItem(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    reported_by_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
-    item_type = db.Column(db.String(32), default="lost")
-    title = db.Column(db.String(120), nullable=False)
-    location_detail = db.Column(db.String(160), default="")
-    status = db.Column(db.String(32), default="open")
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    applicant_name = db.Column(db.String(120), nullable=False)
+    phone = db.Column(db.String(40), nullable=False)
+    preferred_type = db.Column(db.String(80), default="Shared Hostel Room")
+    status = db.Column(db.String(30), default="waiting")  # waiting, offered, allotted
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
-class AssetItem(db.Model):
+class StaffDuty(db.Model):
+    __tablename__ = "staff_duties"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    room_id = db.Column(db.Integer, db.ForeignKey("room.id"), nullable=True)
-    asset_name = db.Column(db.String(120), nullable=False)
-    tag_code = db.Column(db.String(64), default="AST-01")
-    condition_status = db.Column(db.String(32), default="good")
-    room = db.relationship("Room", foreign_keys=[room_id])
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    staff_name = db.Column(db.String(120), nullable=False)
+    designation = db.Column(db.String(60), default="Warden")
+    shift_time = db.Column(db.String(60), default="08:00 AM - 08:00 PM")
+    monthly_salary = db.Column(db.Float, default=35000.0)
+    attendance_today = db.Column(db.String(20), default="Present")
+
+
+class Vendor(db.Model):
+    __tablename__ = "vendors"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    vendor_name = db.Column(db.String(120), nullable=False)
+    service_type = db.Column(db.String(80), default="Mess & Rashan Supplier")
+    contact_phone = db.Column(db.String(40), default="")
+    monthly_contract_amount = db.Column(db.Float, default=0.0)
+
+
+class IoTAlert(db.Model):
+    __tablename__ = "iot_alerts"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    sensor_type = db.Column(db.String(40), default="smoke_fire")  # smoke_fire, smart_lock, smart_meter
+    location = db.Column(db.String(80), default="Floor 1 Corridor")
+    severity = db.Column(db.String(20), default="critical")
+    message = db.Column(db.String(255), nullable=False)
+    is_resolved = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class MessMenu(db.Model):
+    __tablename__ = "mess_menus"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    day_of_week = db.Column(db.String(20), nullable=False)
+    breakfast = db.Column(db.String(120), default="Paratha, Omelette & Chai")
+    lunch = db.Column(db.String(120), default="Chicken Biryani & Raita")
+    dinner = db.Column(db.String(120), default="Dal Makhani & Roti")
 
 
 class MenuVote(db.Model):
+    __tablename__ = "menu_votes"
     id = db.Column(db.Integer, primary_key=True)
-    hostel_id = db.Column(db.Integer, db.ForeignKey("hostel.id"), nullable=False)
-    tenant_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    day_of_week = db.Column(db.String(32), nullable=False)
-    dish_choice = db.Column(db.String(140), nullable=False)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    day_of_week = db.Column(db.String(20), nullable=False)
+    dish_choice = db.Column(db.String(120), nullable=False)
+
+
+class MealOpt(db.Model):
+    __tablename__ = "meal_opts"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    meal_slot = db.Column(db.String(20), default="Dinner")
+    meal_date = db.Column(db.String(20), default="2026-12-10")
+    opted_in = db.Column(db.Boolean, default=True)
+
+
+class LaundryRequest(db.Model):
+    __tablename__ = "laundry_requests"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    clothes_count = db.Column(db.Integer, default=5)
+    notes = db.Column(db.String(200), default="")
+    status = db.Column(db.String(20), default="received")
+    tenant = db.relationship("User")
+
+
+class LostFoundItem(db.Model):
+    __tablename__ = "lost_found"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    item_type = db.Column(db.String(20), default="lost")
+    title = db.Column(db.String(120), nullable=False)
+    location_detail = db.Column(db.String(120), default="Common Lounge")
+    status = db.Column(db.String(20), default="open")
+
+
+class Feedback(db.Model):
+    __tablename__ = "feedbacks"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    area = db.Column(db.String(60), default="Mess & Dining")
+    rating = db.Column(db.Integer, default=5)
+    comment = db.Column(db.String(255), default="")
+    sentiment = db.Column(db.String(30), default="Positive")
+
+
+class VisitorLog(db.Model):
+    __tablename__ = "visitor_logs"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    visitor_name = db.Column(db.String(120), nullable=False)
+    purpose = db.Column(db.String(120), default="Family Visit")
+    visit_date = db.Column(db.String(20), default="2026-12-10")
+
+
+class Announcement(db.Model):
+    __tablename__ = "announcements"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    title = db.Column(db.String(120), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+
+
+class AuditLog(db.Model):
+    __tablename__ = "audit_logs"
+    id = db.Column(db.Integer, primary_key=True)
+    hostel_id = db.Column(db.Integer, db.ForeignKey("hostels.id"), nullable=False)
+    actor_email = db.Column(db.String(120), nullable=False)
+    action = db.Column(db.String(255), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
